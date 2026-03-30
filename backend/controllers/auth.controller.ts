@@ -23,7 +23,7 @@ export const signup = async (req: AuthRequest, res: Response) => {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     // Create user
-    const result = await createUser(email, hashedPassword);
+    const result = await createUser(name, email, hashedPassword);
     const userId = (result as any).insertId;
 
     // Generate token
@@ -32,7 +32,7 @@ export const signup = async (req: AuthRequest, res: Response) => {
     return res.status(201).json({
       message: "User created successfully",
       token,
-      user: { id: userId, name: name || email.split("@")[0], email },
+      user: { id: userId, name, email },
     });
   } catch (error) {
     console.error("Signup error:", error);
@@ -69,7 +69,7 @@ export const signin = async (req: AuthRequest, res: Response) => {
       token,
       user: {
         id: user.id,
-        name: user.email.split("@")[0],
+        name: user.name || user.email.split("@")[0],
         email: user.email,
       },
     });
@@ -95,7 +95,7 @@ export const getProfile = async (req: AuthRequest, res: Response) => {
       message: "Profile fetched successfully",
       user: {
         id: user.id,
-        name: user.email.split("@")[0],
+        name: user.name || user.email.split("@")[0],
         email: user.email,
       },
     });

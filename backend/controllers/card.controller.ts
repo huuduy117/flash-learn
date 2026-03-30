@@ -71,21 +71,25 @@ export const getCards = async (req: AuthRequest, res: Response) => {
 
     const cards = await getCardsByDeckId(parseInt(deckId));
 
-    const mapDifficulty = (status: any): "easy" | "medium" | "hard" => {
-      if (status === "easy" || status === "medium" || status === "hard") return status;
-      // DB schema currently uses status = 'new' by default.
+    const mapDifficulty = (difficulty: any): "easy" | "medium" | "hard" => {
+      if (
+        difficulty === "easy" ||
+        difficulty === "medium" ||
+        difficulty === "hard"
+      )
+        return difficulty;
       return "medium";
     };
 
-    // Map DB card columns (id, deck_id, front, back, status) to frontend Flashcard shape.
+    // Map DB card columns (id, deck_id, front, back, difficulty) to frontend Flashcard shape.
     const mappedCards = (cards as any[]).map((c) => ({
       id: String(c.id),
       deckId: String(c.deck_id),
       front: c.front,
       back: c.back,
-      difficulty: mapDifficulty(c.status),
-      repetitions: 0,
-      createdAt: new Date(),
+      difficulty: mapDifficulty(c.difficulty),
+      repetitions: c.repetitions ?? 0,
+      createdAt: new Date(c.created_at || Date.now()),
     }));
 
     return res.json({
@@ -126,13 +130,13 @@ export const getCard = async (req: AuthRequest, res: Response) => {
         id: String((card as any).id),
         deckId: String((card as any).deck_id),
         difficulty:
-          (card as any).status === "easy" ||
-          (card as any).status === "hard" ||
-          (card as any).status === "medium"
-            ? (card as any).status
+          (card as any).difficulty === "easy" ||
+          (card as any).difficulty === "hard" ||
+          (card as any).difficulty === "medium"
+            ? (card as any).difficulty
             : "medium",
-        repetitions: 0,
-        createdAt: new Date(),
+        repetitions: (card as any).repetitions ?? 0,
+        createdAt: new Date((card as any).created_at || Date.now()),
       },
     });
   } catch (error) {
