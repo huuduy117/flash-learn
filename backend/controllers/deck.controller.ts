@@ -51,9 +51,20 @@ export const getDecks = async (req: AuthRequest, res: Response) => {
 
     const decks = await getDecksByUserId(userId);
 
+    // Map DB columns (title/description/user_id) to frontend shape (name/topic/userId).
+    const mappedDecks = decks.map((d: any) => ({
+      id: d.id,
+      name: d.title,
+      topic: "", // DB schema currently doesn't store topic
+      description: d.description,
+      color: null,
+      cardCount: d.cardCount ?? 0,
+      userId: d.user_id,
+    }));
+
     return res.json({
       message: "Decks retrieved successfully",
-      decks,
+      decks: mappedDecks,
     });
   } catch (error) {
     console.error("Get decks error:", error);
@@ -83,7 +94,15 @@ export const getDeck = async (req: AuthRequest, res: Response) => {
 
     return res.json({
       message: "Deck retrieved successfully",
-      deck,
+      deck: {
+        ...deck,
+        name: (deck as any).title,
+        topic: "",
+        color: null,
+        userId: (deck as any).user_id,
+        // Keep deck.cardCount from SQL alias if present
+        cardCount: (deck as any).cardCount ?? 0,
+      },
     });
   } catch (error) {
     console.error("Get deck error:", error);

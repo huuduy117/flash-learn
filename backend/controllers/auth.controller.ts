@@ -1,6 +1,6 @@
 import bcrypt from "bcrypt";
 import { Response } from "express";
-import { createUser, getUserByEmail } from "../db/queries";
+import { createUser, getUserByEmail, getUserById } from "../db/queries";
 import { generateToken } from "../middleware/auth";
 import { AuthRequest } from "../middleware/auth";
 
@@ -23,7 +23,7 @@ export const signup = async (req: AuthRequest, res: Response) => {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     // Create user
-    const result = await createUser(name, email, hashedPassword);
+    const result = await createUser(email, hashedPassword);
     const userId = (result as any).insertId;
 
     // Generate token
@@ -32,7 +32,7 @@ export const signup = async (req: AuthRequest, res: Response) => {
     return res.status(201).json({
       message: "User created successfully",
       token,
-      user: { id: userId, name, email },
+      user: { id: userId, name: name || email.split("@")[0], email },
     });
   } catch (error) {
     console.error("Signup error:", error);
@@ -56,7 +56,7 @@ export const signin = async (req: AuthRequest, res: Response) => {
     }
 
     // Check password
-    const isValidPassword = await bcrypt.compare(password, user.password);
+    const isValidPassword = await bcrypt.compare(password, user.password_hash);
     if (!isValidPassword) {
       return res.status(401).json({ message: "Invalid credentials" });
     }
@@ -67,7 +67,11 @@ export const signin = async (req: AuthRequest, res: Response) => {
     return res.json({
       message: "Signed in successfully",
       token,
-      user: { id: user.id, name: user.name, email: user.email },
+      user: {
+        id: user.id,
+        name: user.email.split("@")[0],
+        email: user.email,
+      },
     });
   } catch (error) {
     console.error("Signin error:", error);
@@ -82,12 +86,19 @@ export const getProfile = async (req: AuthRequest, res: Response) => {
       return res.status(401).json({ message: "Unauthorized" });
     }
 
-    const user = await getUserByEmail("");
-    // Actually, let's use a different approach
-    // We need to import the getUserById function
-    // But for now, this won't work well. Let me think...
+    const user = await getUserById(userId);
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
 
-    return res.json({ message: "Get profile endpoint" });
+    return res.json({
+      message: "Profile fetched successfully",
+      user: {
+        id: user.id,
+        name: user.email.split("@")[0],
+        email: user.email,
+      },
+    });
   } catch (error) {
     console.error("Get profile error:", error);
     return res.status(500).json({ message: "Failed to get profile", error });

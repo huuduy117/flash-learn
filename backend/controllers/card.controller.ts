@@ -71,9 +71,26 @@ export const getCards = async (req: AuthRequest, res: Response) => {
 
     const cards = await getCardsByDeckId(parseInt(deckId));
 
+    const mapDifficulty = (status: any): "easy" | "medium" | "hard" => {
+      if (status === "easy" || status === "medium" || status === "hard") return status;
+      // DB schema currently uses status = 'new' by default.
+      return "medium";
+    };
+
+    // Map DB card columns (id, deck_id, front, back, status) to frontend Flashcard shape.
+    const mappedCards = (cards as any[]).map((c) => ({
+      id: String(c.id),
+      deckId: String(c.deck_id),
+      front: c.front,
+      back: c.back,
+      difficulty: mapDifficulty(c.status),
+      repetitions: 0,
+      createdAt: new Date(),
+    }));
+
     return res.json({
       message: "Cards retrieved successfully",
-      cards,
+      cards: mappedCards,
     });
   } catch (error) {
     console.error("Get cards error:", error);
@@ -104,7 +121,19 @@ export const getCard = async (req: AuthRequest, res: Response) => {
 
     return res.json({
       message: "Card retrieved successfully",
-      card,
+      card: {
+        ...card,
+        id: String((card as any).id),
+        deckId: String((card as any).deck_id),
+        difficulty:
+          (card as any).status === "easy" ||
+          (card as any).status === "hard" ||
+          (card as any).status === "medium"
+            ? (card as any).status
+            : "medium",
+        repetitions: 0,
+        createdAt: new Date(),
+      },
     });
   } catch (error) {
     console.error("Get card error:", error);

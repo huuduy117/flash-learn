@@ -2,30 +2,30 @@ import { db } from "./index";
 
 // USER QUERIES
 export const createUser = async (
-  name: string,
   email: string,
   hashedPassword: string,
 ) => {
   const [result] = await db.execute(
-    "INSERT INTO users (name, email, password) VALUES (?, ?, ?)",
-    [name, email, hashedPassword],
+    "INSERT INTO Users (email, password_hash) VALUES (?, ?)",
+    [email, hashedPassword],
   );
   return result;
 };
 
 export const getUserByEmail = async (email: string) => {
-  const [rows] = await db.execute("SELECT * FROM users WHERE email = ?", [
-    email,
-  ]);
-  return rows?.[0] || null;
+  const [rows] = await db.execute(
+    "SELECT id, email, password_hash, created_at FROM Users WHERE email = ?",
+    [email],
+  );
+  return (rows as any[])[0] ?? null;
 };
 
 export const getUserById = async (id: number) => {
   const [rows] = await db.execute(
-    "SELECT id, name, email, avatar, streak, created_at FROM users WHERE id = ?",
+    "SELECT id, email, created_at FROM Users WHERE id = ?",
     [id],
   );
-  return rows?.[0] || null;
+  return (rows as any[])[0] ?? null;
 };
 
 // DECK QUERIES
@@ -37,19 +37,23 @@ export const createDeck = async (
   color?: string,
 ) => {
   const [result] = await db.execute(
-    "INSERT INTO decks (user_id, name, topic, description, color) VALUES (?, ?, ?, ?, ?)",
-    [userId, name, topic, description || null, color || null],
+    // DB schema currently: Decks(user_id, title, description)
+    // We accept (name/topic/color) from controllers, but only persist fields that exist.
+    "INSERT INTO Decks (user_id, title, description) VALUES (?, ?, ?)",
+    [userId, name, description || null],
   );
   return result;
 };
 
 export const getDecksByUserId = async (userId: number) => {
   const [rows] = await db.execute(
-    `SELECT d.*, COUNT(c.id) as cardCount FROM decks d 
-     LEFT JOIN cards c ON d.id = c.deck_id 
-     WHERE d.user_id = ? 
-     GROUP BY d.id 
-     ORDER BY d.created_at DESC`,
+    // DB schema currently: Decks(id,user_id,title,description), Cards(id,deck_id,...)
+    `SELECT d.*, COUNT(c.id) as cardCount
+     FROM Decks d
+     LEFT JOIN Cards c ON d.id = c.deck_id
+     WHERE d.user_id = ?
+     GROUP BY d.id
+     ORDER BY d.id DESC`,
     [userId],
   );
   return rows || [];
@@ -57,13 +61,13 @@ export const getDecksByUserId = async (userId: number) => {
 
 export const getDeckById = async (id: number) => {
   const [rows] = await db.execute(
-    `SELECT d.*, COUNT(c.id) as cardCount FROM decks d 
-     LEFT JOIN cards c ON d.id = c.deck_id 
+    `SELECT d.*, COUNT(c.id) as cardCount FROM Decks d 
+     LEFT JOIN Cards c ON d.id = c.deck_id 
      WHERE d.id = ? 
      GROUP BY d.id`,
     [id],
   );
-  return rows?.[0] || null;
+  return (rows as any[])[0] ?? null;
 };
 
 export const updateDeck = async (
@@ -74,14 +78,15 @@ export const updateDeck = async (
   color?: string,
 ) => {
   const [result] = await db.execute(
-    "UPDATE decks SET name = ?, topic = ?, description = ?, color = ? WHERE id = ?",
-    [name, topic, description || null, color || null, id],
+    // DB schema currently: Decks(title, description)
+    "UPDATE Decks SET title = ?, description = ? WHERE id = ?",
+    [name, description || null, id],
   );
   return result;
 };
 
 export const deleteDeck = async (id: number) => {
-  const [result] = await db.execute("DELETE FROM decks WHERE id = ?", [id]);
+  const [result] = await db.execute("DELETE FROM Decks WHERE id = ?", [id]);
   return result;
 };
 
@@ -93,7 +98,9 @@ export const createCard = async (
   difficulty: string = "medium",
 ) => {
   const [result] = await db.execute(
-    "INSERT INTO cards (deck_id, front, back, difficulty) VALUES (?, ?, ?, ?)",
+    // DB schema currently: Cards(deck_id, front, back, status)
+    // Store difficulty into status so UI can still display it.
+    "INSERT INTO Cards (deck_id, front, back, status) VALUES (?, ?, ?, ?)",
     [deckId, front, back, difficulty],
   );
   return result;
@@ -101,15 +108,16 @@ export const createCard = async (
 
 export const getCardsByDeckId = async (deckId: number) => {
   const [rows] = await db.execute(
-    "SELECT * FROM cards WHERE deck_id = ? ORDER BY created_at DESC",
+    // DB schema currently has no created_at; use id ordering as a proxy.
+    "SELECT * FROM Cards WHERE deck_id = ? ORDER BY id DESC",
     [deckId],
   );
   return rows || [];
 };
 
 export const getCardById = async (id: number) => {
-  const [rows] = await db.execute("SELECT * FROM cards WHERE id = ?", [id]);
-  return rows?.[0] || null;
+  const [rows] = await db.execute("SELECT * FROM Cards WHERE id = ?", [id]);
+  return (rows as any[])[0] ?? null;
 };
 
 export const updateCard = async (
@@ -119,7 +127,8 @@ export const updateCard = async (
   difficulty?: string,
 ) => {
   const [result] = await db.execute(
-    `UPDATE cards SET front = ?, back = ?, difficulty = ?, updated_at = CURRENT_TIMESTAMP 
+    // DB schema currently: Cards(front, back, status)
+    `UPDATE Cards SET front = ?, back = ?, status = ?
      WHERE id = ?`,
     [front, back, difficulty || "medium", id],
   );
@@ -127,16 +136,16 @@ export const updateCard = async (
 };
 
 export const deleteCard = async (id: number) => {
-  const [result] = await db.execute("DELETE FROM cards WHERE id = ?", [id]);
+  const [result] = await db.execute("DELETE FROM Cards WHERE id = ?", [id]);
   return result;
 };
 
 export const updateCardReview = async (cardId: number, difficulty: string) => {
-  const nextReview = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours later
   const [result] = await db.execute(
-    `UPDATE cards SET repetitions = repetitions + 1, difficulty = ?, next_review = ?, updated_at = CURRENT_TIMESTAMP 
-     WHERE id = ?`,
-    [difficulty, nextReview, cardId],
+    // DB schema currently has no repetition/next_review columns.
+    // Minimal behavior: update status to the last difficulty.
+    `UPDATE Cards SET status = ? WHERE id = ?`,
+    [difficulty, cardId],
   );
   return result;
 };

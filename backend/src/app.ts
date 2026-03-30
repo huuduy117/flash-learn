@@ -23,6 +23,17 @@ app.use("/api/ai", aiRoutes);
 app.use("/api/test", testRoutes);
 
 // Health check
+app.get("/api/health", (req, res) => {
+  // Keep this lightweight so it works even when DB/Auth is misconfigured.
+  res.status(200).json({
+    ok: true,
+    service: "FlashLearn API",
+    time: new Date().toISOString(),
+    // Helpful when debugging reverse-proxy / port issues.
+    requestPath: req.path,
+  });
+});
+
 app.get("/", (req, res) => {
   res.json({ message: "Flashcard API is running" });
 });
