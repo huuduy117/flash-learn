@@ -1,0 +1,155 @@
+import { Response } from "express";
+import { AuthRequest } from "../middleware/auth";
+import {
+  createDeck,
+  getDecksByUserId,
+  getDeckById,
+  updateDeck,
+  deleteDeck,
+} from "../db/queries";
+
+export const createDeckController = async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.userId;
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+
+    const { name, topic, description, color } = req.body;
+
+    if (!name) {
+      return res.status(400).json({ message: "Deck name is required" });
+    }
+
+    const result = await createDeck(userId, name, topic, description, color);
+    const deckId = (result as any).insertId;
+
+    return res.status(201).json({
+      message: "Deck created successfully",
+      deck: {
+        id: deckId,
+        name,
+        topic,
+        description,
+        color,
+        cardCount: 0,
+        userId,
+      },
+    });
+  } catch (error) {
+    console.error("Create deck error:", error);
+    return res.status(500).json({ message: "Failed to create deck", error });
+  }
+};
+
+export const getDecks = async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.userId;
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+
+    const decks = await getDecksByUserId(userId);
+
+    return res.json({
+      message: "Decks retrieved successfully",
+      decks,
+    });
+  } catch (error) {
+    console.error("Get decks error:", error);
+    return res.status(500).json({ message: "Failed to get decks", error });
+  }
+};
+
+export const getDeck = async (req: AuthRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const userId = req.userId;
+
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+
+    const deck = await getDeckById(parseInt(id));
+
+    if (!deck) {
+      return res.status(404).json({ message: "Deck not found" });
+    }
+
+    // Check ownership
+    if (deck.user_id !== userId) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    return res.json({
+      message: "Deck retrieved successfully",
+      deck,
+    });
+  } catch (error) {
+    console.error("Get deck error:", error);
+    return res.status(500).json({ message: "Failed to get deck", error });
+  }
+};
+
+export const updateDeckController = async (req: AuthRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const userId = req.userId;
+    const { name, topic, description, color } = req.body;
+
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+
+    const deck = await getDeckById(parseInt(id));
+
+    if (!deck) {
+      return res.status(404).json({ message: "Deck not found" });
+    }
+
+    // Check ownership
+    if (deck.user_id !== userId) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    await updateDeck(parseInt(id), name, topic, description, color);
+
+    return res.json({
+      message: "Deck updated successfully",
+    });
+  } catch (error) {
+    console.error("Update deck error:", error);
+    return res.status(500).json({ message: "Failed to update deck", error });
+  }
+};
+
+export const deleteDeckController = async (req: AuthRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const userId = req.userId;
+
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+
+    const deck = await getDeckById(parseInt(id));
+
+    if (!deck) {
+      return res.status(404).json({ message: "Deck not found" });
+    }
+
+    // Check ownership
+    if (deck.user_id !== userId) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    await deleteDeck(parseInt(id));
+
+    return res.json({
+      message: "Deck deleted successfully",
+    });
+  } catch (error) {
+    console.error("Delete deck error:", error);
+    return res.status(500).json({ message: "Failed to delete deck", error });
+  }
+};

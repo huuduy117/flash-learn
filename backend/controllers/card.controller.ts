@@ -1,0 +1,215 @@
+import { Response } from "express";
+import { AuthRequest } from "../middleware/auth";
+import {
+  createCard,
+  getCardsByDeckId,
+  getCardById,
+  updateCard,
+  deleteCard,
+  updateCardReview,
+  getDeckById,
+} from "../db/queries";
+
+export const createCardController = async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.userId;
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+
+    const { deckId, front, back, difficulty } = req.body;
+
+    if (!deckId || !front || !back) {
+      return res.status(400).json({ message: "Missing required fields" });
+    }
+
+    // Verify deck ownership
+    const deck = await getDeckById(deckId);
+    if (!deck || deck.user_id !== userId) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    const result = await createCard(
+      deckId,
+      front,
+      back,
+      difficulty || "medium",
+    );
+    const cardId = (result as any).insertId;
+
+    return res.status(201).json({
+      message: "Card created successfully",
+      card: {
+        id: cardId,
+        deckId,
+        front,
+        back,
+        difficulty: difficulty || "medium",
+        repetitions: 0,
+      },
+    });
+  } catch (error) {
+    console.error("Create card error:", error);
+    return res.status(500).json({ message: "Failed to create card", error });
+  }
+};
+
+export const getCards = async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.userId;
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+
+    const { deckId } = req.params;
+
+    // Verify deck ownership
+    const deck = await getDeckById(parseInt(deckId));
+    if (!deck || deck.user_id !== userId) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    const cards = await getCardsByDeckId(parseInt(deckId));
+
+    return res.json({
+      message: "Cards retrieved successfully",
+      cards,
+    });
+  } catch (error) {
+    console.error("Get cards error:", error);
+    return res.status(500).json({ message: "Failed to get cards", error });
+  }
+};
+
+export const getCard = async (req: AuthRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const userId = req.userId;
+
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+
+    const card = await getCardById(parseInt(id));
+
+    if (!card) {
+      return res.status(404).json({ message: "Card not found" });
+    }
+
+    // Verify deck ownership
+    const deck = await getDeckById(card.deck_id);
+    if (!deck || deck.user_id !== userId) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    return res.json({
+      message: "Card retrieved successfully",
+      card,
+    });
+  } catch (error) {
+    console.error("Get card error:", error);
+    return res.status(500).json({ message: "Failed to get card", error });
+  }
+};
+
+export const updateCardController = async (req: AuthRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const userId = req.userId;
+    const { front, back, difficulty } = req.body;
+
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+
+    const card = await getCardById(parseInt(id));
+
+    if (!card) {
+      return res.status(404).json({ message: "Card not found" });
+    }
+
+    // Verify deck ownership
+    const deck = await getDeckById(card.deck_id);
+    if (!deck || deck.user_id !== userId) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    await updateCard(parseInt(id), front, back, difficulty);
+
+    return res.json({
+      message: "Card updated successfully",
+    });
+  } catch (error) {
+    console.error("Update card error:", error);
+    return res.status(500).json({ message: "Failed to update card", error });
+  }
+};
+
+export const deleteCardController = async (req: AuthRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const userId = req.userId;
+
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+
+    const card = await getCardById(parseInt(id));
+
+    if (!card) {
+      return res.status(404).json({ message: "Card not found" });
+    }
+
+    // Verify deck ownership
+    const deck = await getDeckById(card.deck_id);
+    if (!deck || deck.user_id !== userId) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    await deleteCard(parseInt(id));
+
+    return res.json({
+      message: "Card deleted successfully",
+    });
+  } catch (error) {
+    console.error("Delete card error:", error);
+    return res.status(500).json({ message: "Failed to delete card", error });
+  }
+};
+
+export const reviewCard = async (req: AuthRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const userId = req.userId;
+    const { difficulty } = req.body;
+
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+
+    if (!difficulty || !["easy", "medium", "hard"].includes(difficulty)) {
+      return res.status(400).json({ message: "Invalid difficulty" });
+    }
+
+    const card = await getCardById(parseInt(id));
+
+    if (!card) {
+      return res.status(404).json({ message: "Card not found" });
+    }
+
+    // Verify deck ownership
+    const deck = await getDeckById(card.deck_id);
+    if (!deck || deck.user_id !== userId) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    await updateCardReview(parseInt(id), difficulty);
+
+    return res.json({
+      message: "Card review recorded",
+    });
+  } catch (error) {
+    console.error("Review card error:", error);
+    return res.status(500).json({ message: "Failed to review card", error });
+  }
+};
