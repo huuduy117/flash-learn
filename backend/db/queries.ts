@@ -85,7 +85,7 @@ export const updateDeck = async (
 };
 
 export const deleteDeck = async (id: number) => {
-  const [result] = await db.execute("DELETE FROM Decks WHERE id = ?", [id]);
+  const [result] = await db.execute("DELETE FROM decks WHERE id = ?", [id]);
   return result;
 };
 
