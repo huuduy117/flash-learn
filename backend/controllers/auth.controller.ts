@@ -36,7 +36,7 @@ export const signup = async (req: AuthRequest, res: Response) => {
     });
   } catch (error) {
     console.error("Signup error:", error);
-    return res.status(500).json({ message: "Signup failed", error });
+    return res.status(500).json({ message: "Signup failed" });
   }
 };
 
@@ -75,7 +75,7 @@ export const signin = async (req: AuthRequest, res: Response) => {
     });
   } catch (error) {
     console.error("Signin error:", error);
-    return res.status(500).json({ message: "Signin failed", error });
+    return res.status(500).json({ message: "Signin failed" });
   }
 };
 

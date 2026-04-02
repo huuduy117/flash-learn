@@ -119,6 +119,10 @@ export const updateDeckController = async (req: AuthRequest, res: Response) => {
       return res.status(401).json({ message: "Unauthorized" });
     }
 
+    if (!name) {
+      return res.status(400).json({ message: "Deck name is required" });
+    }
+
     const deck = await getDeckById(parseInt(id));
 
     if (!deck) {
@@ -132,8 +136,20 @@ export const updateDeckController = async (req: AuthRequest, res: Response) => {
 
     await updateDeck(parseInt(id), name, topic, description, color);
 
+    // Return updated deck
+    const updatedDeck = await getDeckById(parseInt(id));
+
     return res.json({
       message: "Deck updated successfully",
+      deck: {
+        ...updatedDeck,
+        name: (updatedDeck as any).name || "",
+        topic: (updatedDeck as any).topic || "",
+        description: (updatedDeck as any).description || "",
+        color: (updatedDeck as any).color || null,
+        userId: (updatedDeck as any).user_id,
+        cardCount: (updatedDeck as any).cardCount ?? 0,
+      },
     });
   } catch (error) {
     console.error("Update deck error:", error);
@@ -165,6 +181,7 @@ export const deleteDeckController = async (req: AuthRequest, res: Response) => {
 
     return res.json({
       message: "Deck deleted successfully",
+      deckId: parseInt(id),
     });
   } catch (error) {
     console.error("Delete deck error:", error);

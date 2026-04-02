@@ -6,27 +6,42 @@ export const createUser = async (
   email: string,
   hashedPassword: string,
 ) => {
-  const [result] = await db.execute(
-    "INSERT INTO Users (name, email, password_hash) VALUES (?, ?, ?)",
-    [name, email, hashedPassword],
-  );
-  return result;
+  try {
+    const [result] = await db.execute(
+      "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
+      [name, email, hashedPassword],
+    );
+    return result;
+  } catch (error) {
+    console.error("Error creating user:", error);
+    throw new Error("Database query failed");
+  }
 };
 
 export const getUserByEmail = async (email: string) => {
-  const [rows] = await db.execute(
-    "SELECT id, name, email, password_hash, created_at FROM Users WHERE email = ?",
-    [email],
-  );
-  return (rows as any[])[0] ?? null;
+  try {
+    const [rows] = await db.execute(
+      "SELECT id, name, email, password_hash, created_at FROM users WHERE email = ?",
+      [email],
+    );
+    return (rows as any[])[0] ?? null;
+  } catch (error) {
+    console.error("Error fetching user by email:", error);
+    throw new Error("Database query failed");
+  }
 };
 
 export const getUserById = async (id: number) => {
-  const [rows] = await db.execute(
-    "SELECT id, name, email, created_at FROM Users WHERE id = ?",
-    [id],
-  );
-  return (rows as any[])[0] ?? null;
+  try {
+    const [rows] = await db.execute(
+      "SELECT id, name, email, created_at FROM users WHERE id = ?",
+      [id],
+    );
+    return (rows as any[])[0] ?? null;
+  } catch (error) {
+    console.error("Error fetching user by id:", error);
+    throw new Error("Database query failed");
+  }
 };
 
 // DECK QUERIES

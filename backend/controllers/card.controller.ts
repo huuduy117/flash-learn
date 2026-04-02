@@ -155,6 +155,10 @@ export const updateCardController = async (req: AuthRequest, res: Response) => {
       return res.status(401).json({ message: "Unauthorized" });
     }
 
+    if (!front || !back) {
+      return res.status(400).json({ message: "Front and back are required" });
+    }
+
     const card = await getCardById(parseInt(id));
 
     if (!card) {
@@ -169,8 +173,25 @@ export const updateCardController = async (req: AuthRequest, res: Response) => {
 
     await updateCard(parseInt(id), front, back, difficulty);
 
+    // Return updated card
+    const updatedCard = await getCardById(parseInt(id));
+
     return res.json({
       message: "Card updated successfully",
+      card: {
+        id: String((updatedCard as any).id),
+        deckId: String((updatedCard as any).deck_id),
+        front: (updatedCard as any).front,
+        back: (updatedCard as any).back,
+        difficulty:
+          (updatedCard as any).difficulty === "easy" ||
+          (updatedCard as any).difficulty === "hard" ||
+          (updatedCard as any).difficulty === "medium"
+            ? (updatedCard as any).difficulty
+            : "medium",
+        repetitions: (updatedCard as any).repetitions ?? 0,
+        createdAt: new Date((updatedCard as any).created_at || Date.now()),
+      },
     });
   } catch (error) {
     console.error("Update card error:", error);
@@ -203,6 +224,7 @@ export const deleteCardController = async (req: AuthRequest, res: Response) => {
 
     return res.json({
       message: "Card deleted successfully",
+      cardId: parseInt(id),
     });
   } catch (error) {
     console.error("Delete card error:", error);

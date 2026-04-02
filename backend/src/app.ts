@@ -1,14 +1,12 @@
 import express from "express";
 import cors from "cors";
-import dotenv from "dotenv";
 
 import authRoutes from "../routes/auth.routes";
 import deckRoutes from "../routes/deck.routes";
 import cardRoutes from "../routes/card.routes";
 import aiRoutes from "../routes/ai.routes";
 import testRoutes from "../routes/test.routes";
-
-dotenv.config();
+import { testConnection } from "../db/index";
 
 const app = express();
 
@@ -38,6 +36,18 @@ app.get("/", (req, res) => {
   res.json({ message: "Flashcard API is running" });
 });
 
-app.listen(process.env.PORT, () => {
+app.listen(process.env.PORT, async () => {
   console.log(`Server running on port ${process.env.PORT}`);
+  console.log("Gemini API Key set:", !!process.env.GEMINI_API_KEY);
+  console.log("OpenAI API Key set:", !!process.env.OPENAI_API_KEY);
+  console.log("DB_USER:", process.env.DB_USER);
+  console.log("DB_PASSWORD:", process.env.DB_PASSWORD);
+
+  // Test database connection
+  const dbConnected = await testConnection();
+  if (!dbConnected) {
+    console.error(
+      "Failed to connect to database. Please check your MySQL configuration.",
+    );
+  }
 });
