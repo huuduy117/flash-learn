@@ -1,0 +1,116 @@
+"use client";
+
+import React, { createContext, useContext, useState, useEffect } from "react";
+import { authService } from "@/services/auth.service";
+
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+}
+
+interface AuthContextType {
+  user: User | null;
+  loading: boolean;
+  isAuthenticated: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  signup: (name: string, email: string, password: string) => Promise<void>;
+  logout: () => void;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [isHydrated, setIsHydrated] = useState(false);
+
+  // Restore authentication on mount (and only on mount)
+  useEffect(() => {
+    const restoreAuth = () => {
+      try {
+        const storedUser = authService.getUser();
+        const token = authService.getToken();
+
+        // Only restore if both token and user data exist
+        if (storedUser && token && authService.isAuthenticated()) {
+          setUser(storedUser);
+        } else {
+          // Clear if partial data exists
+          if (storedUser || token) {
+            authService.logout();
+          }
+          setUser(null);
+        }
+      } catch (error) {
+        console.error("Error restoring auth:", error);
+        setUser(null);
+      } finally {
+        setLoading(false);
+        setIsHydrated(true);
+      }
+    };
+
+    restoreAuth();
+  }, []); // Only run on mount
+
+  const login = async (email: string, password: string) => {
+    setLoading(true);
+    try {
+      const response = await authService.signin({ email, password });
+      authService.setToken(response.token);
+      authService.setUser(response.user);
+      setUser(response.user);
+    } catch (error) {
+      authService.logout();
+      setUser(null);
+      throw error;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const signup = async (name: string, email: string, password: string) => {
+    setLoading(true);
+    try {
+      const response = await authService.signup({ name, email, password });
+      authService.setToken(response.token);
+      authService.setUser(response.user);
+      setUser(response.user);
+    } catch (error) {
+      authService.logout();
+      setUser(null);
+      throw error;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const logout = () => {
+    authService.logout();
+    setUser(null);
+  };
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        isAuthenticated: !!user && isHydrated,
+        login,
+        signup,
+        logout,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const context = useContext(AuthContext);
+  if (context === undefined) {
+    throw new Error("useAuth must be used within AuthProvider");
+  }
+  return context;
+}

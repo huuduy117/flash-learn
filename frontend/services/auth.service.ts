@@ -1,0 +1,77 @@
+import apiClient from "@/lib/api-client";
+
+export interface AuthResponse {
+  message: string;
+  token: string;
+  user: {
+    id: number;
+    name: string;
+    email: string;
+  };
+}
+
+export interface SignupRequest {
+  name: string;
+  email: string;
+  password: string;
+}
+
+export interface SigninRequest {
+  email: string;
+  password: string;
+}
+
+export const authService = {
+  async signup(data: SignupRequest): Promise<AuthResponse> {
+    const response = await apiClient.post<AuthResponse>("/auth/signup", data);
+    return response.data;
+  },
+
+  async signin(data: SigninRequest): Promise<AuthResponse> {
+    const response = await apiClient.post<AuthResponse>("/auth/signin", data);
+    return response.data;
+  },
+
+  async getProfile() {
+    const response = await apiClient.get("/auth/profile");
+    return response.data;
+  },
+
+  logout() {
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+    }
+  },
+
+  getToken() {
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("token");
+    }
+    return null;
+  },
+
+  setToken(token: string) {
+    if (typeof window !== "undefined") {
+      localStorage.setItem("token", token);
+    }
+  },
+
+  getUser() {
+    if (typeof window !== "undefined") {
+      const user = localStorage.getItem("user");
+      return user ? JSON.parse(user) : null;
+    }
+    return null;
+  },
+
+  setUser(user: any) {
+    if (typeof window !== "undefined") {
+      localStorage.setItem("user", JSON.stringify(user));
+    }
+  },
+
+  isAuthenticated() {
+    return this.getToken() !== null;
+  },
+};
