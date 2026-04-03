@@ -4,6 +4,7 @@ import { getDeckById, createCard } from "../db/queries";
 
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
 const OPENAI_RETRY_COUNT = 1;
 
 export type Flashcard = {
@@ -11,8 +12,16 @@ export type Flashcard = {
   answer: string;
 };
 
-// Optimization: cache OpenAI quota status
+// Optimization: cache quota status to avoid retrying dead providers
 let openAIQuotaExhausted = false;
+let geminiQuotaExhausted = false;
+
+// OpenRouter free models to try in order (rotates on 404/failure)
+const OPENROUTER_MODELS = [
+  "qwen/qwen3.6-plus:free",
+  "meta-llama/llama-3.3-70b-instruct:free",
+  "nvidia/llama-3.1-nemotron-70b-instruct:free",
+];
 
 const fetchWithTimeout = async (
   input: string,
@@ -71,8 +80,14 @@ const normalizeAIText = (text: string): string =>
   text.replace(/```(?:json)?\s*/g, "").trim();
 
 const basePrompt = (topic: string, count: number): string =>
-  `Create ${count} flashcards for the topic "${topic}". Return valid JSON array only with objects: {"question":string,"answer":string}.`;
+  `Create ${count} flashcards about "${topic}".
 
+Return ONLY valid JSON array like:
+[
+  {"question": "...", "answer": "..."}
+]
+
+No explanation, no markdown.`;
 const generateWithOpenAI = async (
   topic: string,
   count: number,
@@ -132,7 +147,11 @@ const generateWithOpenAI = async (
       details = errText.slice(0, 100);
     }
 
-    const errObj = new Error(isQuota ? "insufficient_quota" : `OpenAI API error (${response.status}): ${details}`);
+    const errObj = new Error(
+      isQuota
+        ? "insufficient_quota"
+        : `OpenAI API error (${response.status}): ${details}`,
+    );
     (errObj as any).status = response.status;
     throw errObj;
   }
@@ -150,6 +169,65 @@ const generateWithOpenAI = async (
   return parseFlashcards(parsed);
 };
 
+const generateWithOpenRouter = async (
+  topic: string,
+  count: number,
+): Promise<Flashcard[]> => {
+  if (!process.env.OPENROUTER_API_KEY) {
+    throw new Error("OPENROUTER_API_KEY is not configured");
+  }
+
+  // Try each model in the list until one works
+  let lastError: Error | null = null;
+  for (const model of OPENROUTER_MODELS) {
+    console.info(`Using OpenRouter (${model})...`);
+
+    try {
+      const response = await fetchWithTimeout(
+        "https://openrouter.ai/api/v1/chat/completions",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+            "Content-Type": "application/json",
+            "HTTP-Referer": "http://localhost:3000",
+            "X-Title": "flashcard-app",
+          },
+          body: JSON.stringify({
+            model,
+            messages: [
+              {
+                role: "user",
+                content: basePrompt(topic, count),
+              },
+            ],
+          }),
+        },
+        15000,
+      );
+
+      if (!response.ok) {
+        const errText = await response.text();
+        console.warn(`OpenRouter ${model} failed:`, errText);
+        lastError = new Error(errText);
+        continue; // try next model
+      }
+
+      const data = await response.json();
+      const raw = data.choices?.[0]?.message?.content || "";
+      const parsed = JSON.parse(normalizeAIText(raw));
+      console.info(`OpenRouter success (${model})`);
+      return parseFlashcards(parsed);
+    } catch (error: any) {
+      console.warn(`OpenRouter ${model} error:`, error.message);
+      lastError = error;
+      continue; // try next model
+    }
+  }
+
+  throw lastError || new Error("All OpenRouter models failed");
+};
+
 const generateWithGemini = async (
   topic: string,
   count: number,
@@ -164,7 +242,7 @@ const generateWithGemini = async (
   let response;
   try {
     response = await fetchWithTimeout(
-      `https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_API_KEY}`,
       {
         method: "POST",
         headers: {
@@ -238,46 +316,50 @@ const generateCardsWithAI = async (
   topic: string,
   count: number = 5,
 ): Promise<Flashcard[]> => {
+  const errors: string[] = [];
+
+  // 1. Try OpenAI (skip if quota exhausted)
   if (openAIQuotaExhausted) {
     console.info("OpenAI skipped (quota exceeded)");
-    console.info("Switching to Gemini...");
-    return await generateWithGemini(topic, count);
-  }
-
-  try {
-    return await generateWithOpenAI(topic, count);
-  } catch (error: any) {
-    if (isQuotaError(error) || error.message === "insufficient_quota") {
-      openAIQuotaExhausted = true;
-      console.info("OpenAI skipped (quota exceeded)");
-      console.info("Switching to Gemini...");
-      return await generateWithGemini(topic, count);
-    }
-
-    if (error.message.includes("is not configured")) {
-      console.info("Switching to Gemini...");
-      return await generateWithGemini(topic, count);
-    }
-
-    if (OPENAI_RETRY_COUNT > 0) {
-      console.info("OpenAI failed → retrying...");
-      try {
-        return await generateWithOpenAI(topic, count);
-      } catch (retryError: any) {
-        if (isQuotaError(retryError) || retryError.message === "insufficient_quota") {
-          openAIQuotaExhausted = true;
-          console.info("OpenAI skipped (quota exceeded)");
-        }
+  } else {
+    try {
+      return await generateWithOpenAI(topic, count);
+    } catch (error: any) {
+      if (isQuotaError(error) || error.message === "insufficient_quota") {
+        openAIQuotaExhausted = true;
+        console.info("OpenAI quota exhausted — cached");
+      } else {
+        console.info("OpenAI failed:", error.message);
       }
+      errors.push(`OpenAI: ${error.message}`);
     }
-
-    if (!openAIQuotaExhausted) {
-      console.info("Switching to Gemini...");
-    }
-
-    // fallback Gemini
-    return await generateWithGemini(topic, count);
   }
+
+  // 2. Try OpenRouter (multiple models)
+  try {
+    return await generateWithOpenRouter(topic, count);
+  } catch (error: any) {
+    console.info("OpenRouter all models failed");
+    errors.push(`OpenRouter: ${error.message}`);
+  }
+
+  // 3. Fallback → Gemini (skip if quota exhausted)
+  if (geminiQuotaExhausted) {
+    console.info("Gemini skipped (quota exceeded)");
+  } else {
+    try {
+      console.info("Fallback → Gemini...");
+      return await generateWithGemini(topic, count);
+    } catch (error: any) {
+      if (error.message?.includes("429") || error.message?.includes("quota")) {
+        geminiQuotaExhausted = true;
+        console.info("Gemini quota exhausted — cached");
+      }
+      errors.push(`Gemini: ${error.message}`);
+    }
+  }
+
+  throw new Error(`All AI providers failed:\n${errors.join("\n")}`);
 };
 
 export const generateCards = async (req: AuthRequest, res: ExpressResponse) => {
