@@ -3,19 +3,27 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { Play, BookOpen, Clock } from 'lucide-react'
+import { Play, BookOpen, Clock, Flame } from 'lucide-react'
 import { AppSidebar } from '@/components/app-sidebar'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { useAuth } from '@/context/auth-context'
 import { deckService } from '@/services/deck.service'
+import { sessionService, StudyStats } from '@/services/session.service'
 import { Deck } from '@/lib/types'
 
 export default function StudyPage() {
   const router = useRouter()
   const { isAuthenticated } = useAuth()
   const [decks, setDecks] = useState<Deck[]>([])
+  const [stats, setStats] = useState<StudyStats>({
+    streak: 0,
+    totalCards: 0,
+    studiedToday: 0,
+    studyDates: [],
+    lastStudyDate: null,
+  })
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -24,19 +32,23 @@ export default function StudyPage() {
       return
     }
 
-    const loadDecks = async () => {
+    const loadData = async () => {
       try {
-        const allDecks = await deckService.getDecks()
+        const [allDecks, fetchedStats] = await Promise.all([
+          deckService.getDecks(),
+          sessionService.getStats(),
+        ])
         setDecks(allDecks.filter((deck) => (deck.cardCount || 0) > 0))
+        setStats(fetchedStats)
       } catch (error) {
-        console.error('Failed to load study decks:', error)
+        console.error('Failed to load study data:', error)
         setDecks([])
       } finally {
         setLoading(false)
       }
     }
 
-    loadDecks()
+    loadData()
   }, [isAuthenticated, router])
 
   const totalCards = useMemo(
@@ -55,7 +67,7 @@ export default function StudyPage() {
   return (
     <div className="min-h-screen bg-background">
       <AppSidebar />
-      
+
       <main className="md:ml-20 p-4 md:p-6 lg:p-8">
         <div className="max-w-4xl mx-auto">
           {/* Header */}
@@ -66,7 +78,7 @@ export default function StudyPage() {
             </p>
           </div>
 
-          {/* Study Stats */}
+          {/* Study Stats — real data from DB */}
           <div className="grid gap-4 sm:grid-cols-3 mb-8">
             <Card>
               <CardContent className="pt-6">
@@ -81,7 +93,7 @@ export default function StudyPage() {
                 </div>
               </CardContent>
             </Card>
-            
+
             <Card>
               <CardContent className="pt-6">
                 <div className="flex items-center gap-3">
@@ -89,21 +101,21 @@ export default function StudyPage() {
                     <Play className="h-5 w-5 text-green-500" />
                   </div>
                   <div>
-                    <p className="text-2xl font-bold">0</p>
+                    <p className="text-2xl font-bold">{stats.studiedToday}</p>
                     <p className="text-sm text-muted-foreground">Studied today</p>
                   </div>
                 </div>
               </CardContent>
             </Card>
-            
+
             <Card>
               <CardContent className="pt-6">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-yellow-500/10">
-                    <Clock className="h-5 w-5 text-yellow-500" />
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-orange-500/10">
+                    <Flame className="h-5 w-5 text-orange-500" />
                   </div>
                   <div>
-                    <p className="text-2xl font-bold">0</p>
+                    <p className="text-2xl font-bold">{stats.streak}</p>
                     <p className="text-sm text-muted-foreground">Day streak</p>
                   </div>
                 </div>
@@ -113,7 +125,7 @@ export default function StudyPage() {
 
           {/* Decks to Study */}
           <h2 className="text-lg font-semibold mb-4">Available Decks</h2>
-          
+
           {decks.length === 0 ? (
             <Card>
               <CardContent className="py-12 text-center">
@@ -129,7 +141,7 @@ export default function StudyPage() {
             <div className="space-y-3">
               {decks.map((deck) => {
                 const cardCount = deck.cardCount || 0
-                
+
                 return (
                   <Card key={deck.id} className="group hover:shadow-md transition-shadow">
                     <CardContent className="p-4">
@@ -139,12 +151,14 @@ export default function StudyPage() {
                             <h3 className="font-semibold text-foreground truncate">
                               {deck.name}
                             </h3>
-                            <Badge variant="secondary" className="shrink-0">
-                              {deck.topic}
-                            </Badge>
+                            {deck.topic && (
+                              <Badge variant="secondary" className="shrink-0">
+                                {deck.topic}
+                              </Badge>
+                            )}
                           </div>
                           <p className="text-sm text-muted-foreground">
-                            {cardCount} cards to review
+                            {cardCount} card{cardCount !== 1 ? 's' : ''} to review
                           </p>
                         </div>
                         <Button asChild className="rounded-xl shrink-0">

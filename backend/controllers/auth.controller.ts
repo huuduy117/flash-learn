@@ -97,6 +97,7 @@ export const getProfile = async (req: AuthRequest, res: Response) => {
         id: user.id,
         name: user.name || user.email.split("@")[0],
         email: user.email,
+        streak: user.streak ?? 0,
       },
     });
   } catch (error) {

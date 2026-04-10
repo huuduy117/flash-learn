@@ -5,6 +5,7 @@ import authRoutes from "../routes/auth.routes";
 import deckRoutes from "../routes/deck.routes";
 import cardRoutes from "../routes/card.routes";
 import aiRoutes from "../routes/ai.routes";
+import sessionRoutes from "../routes/session.routes";
 import testRoutes from "../routes/test.routes";
 import { testConnection } from "../db/index";
 
@@ -18,6 +19,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/decks", deckRoutes);
 app.use("/api/cards", cardRoutes);
 app.use("/api/ai", aiRoutes);
+app.use("/api/sessions", sessionRoutes);
 app.use("/api/test", testRoutes);
 
 // Health check

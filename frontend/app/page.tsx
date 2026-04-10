@@ -12,32 +12,47 @@ import { StreakCalendar } from "@/components/streak-calendar";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/auth-context";
 import { deckService } from "@/services/deck.service";
+import { sessionService, StudyStats } from "@/services/session.service";
 import { Deck, StreakDay } from "@/lib/types";
 
+// A pool of learning quotes — rotated by day so it changes daily
 const QUOTES = [
   "The more that you read, the more things you will know.",
   "Learning never exhausts the mind.",
   "Education is the passport to the future.",
   "The beautiful thing about learning is that no one can take it away from you.",
   "Live as if you were to die tomorrow. Learn as if you were to live forever.",
+  "An investment in knowledge pays the best interest.",
+  "The Expert in anything was once a Beginner.",
+  "Push yourself, because no one else is going to do it for you.",
+  "Strive for progress, not perfection.",
+  "Knowledge is power.",
+  "Success is the sum of small efforts repeated day in and day out.",
+  "The secret of getting ahead is getting started.",
 ];
 
-function getRandomQuote(): string {
-  return QUOTES[Math.floor(Math.random() * QUOTES.length)];
+/** Returns the same quote for the entire day (changes at midnight). */
+function getDailyQuote(): string {
+  const dayOfYear = Math.floor(
+    (Date.now() - new Date(new Date().getFullYear(), 0, 0).getTime()) /
+      86400000,
+  );
+  return QUOTES[dayOfYear % QUOTES.length];
 }
 
-function buildStreakDays(streak: number): StreakDay[] {
+/**
+ * Build a 30-day streak calendar from an array of studied date strings (YYYY-MM-DD).
+ */
+function buildStreakDays(studyDates: string[]): StreakDay[] {
+  const dateSet = new Set(studyDates);
   const days: StreakDay[] = [];
   const today = new Date();
-  const streakDays = Math.max(0, Math.floor(streak || 0));
 
   for (let i = 0; i < 30; i++) {
     const date = new Date(today);
     date.setDate(today.getDate() - i);
-    days.push({
-      date,
-      studied: i < streakDays,
-    });
+    const dateStr = date.toISOString().slice(0, 10); // YYYY-MM-DD
+    days.push({ date, studied: dateSet.has(dateStr) });
   }
 
   return days;
@@ -47,8 +62,15 @@ export default function DashboardPage() {
   const router = useRouter();
   const { user, isAuthenticated, logout } = useAuth();
   const [decks, setDecks] = useState<Deck[]>([]);
+  const [stats, setStats] = useState<StudyStats>({
+    streak: 0,
+    totalCards: 0,
+    studiedToday: 0,
+    studyDates: [],
+    lastStudyDate: null,
+  });
   const [loading, setLoading] = useState(true);
-  const [quote] = useState(getRandomQuote);
+  const quote = getDailyQuote();
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -56,19 +78,24 @@ export default function DashboardPage() {
       return;
     }
 
-    const loadDecks = async () => {
+    const loadAll = async () => {
       try {
-        const fetchedDecks = await deckService.getDecks();
+        // Fetch decks and stats in parallel
+        const [fetchedDecks, fetchedStats] = await Promise.all([
+          deckService.getDecks(),
+          sessionService.getStats(),
+        ]);
         setDecks(fetchedDecks);
+        setStats(fetchedStats);
       } catch (error) {
-        console.error("Failed to load decks:", error);
+        console.error("Failed to load dashboard data:", error);
         setDecks([]);
       } finally {
         setLoading(false);
       }
     };
 
-    loadDecks();
+    loadAll();
   }, [isAuthenticated, router]);
 
   const handleLogout = () => {
@@ -168,15 +195,16 @@ export default function DashboardPage() {
                     email: user.email,
                     avatar: "/placeholder.svg?height=80&width=80",
                     role: "Member",
-                    streak: 0,
-                    totalCards: 0,
-                    studiedToday: 0,
+                    streak: stats.streak,
+                    totalCards: stats.totalCards,
+                    studiedToday: stats.studiedToday,
                   }}
                   quote={quote}
                   onLogout={handleLogout}
                 />
               )}
-              <StreakCalendar streakDays={buildStreakDays(0)} />
+              {/* Streak Calendar built from real study dates */}
+              <StreakCalendar streakDays={buildStreakDays(stats.studyDates)} />
             </div>
           </div>
         </div>

@@ -108,12 +108,12 @@ export default function DeckDetailPage() {
     }
   }
 
-  const handleGenerateCards = async (topic: string) => {
+  const handleGenerateCards = async (topic: string, count: number) => {
     try {
       const response = await aiService.generateCards({
         deckId,
         topic,
-        count: 5,
+        count,
       })
       const newCards = response.cards.map((card: any) => ({
         id: String(card.id),
