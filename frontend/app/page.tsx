@@ -103,10 +103,11 @@ export default function DashboardPage() {
     router.push("/login");
   };
 
-  const handleDeleteDeck = async (deckId: string | number) => {
+  const handleDeleteDeck = async (deck: Deck) => {
+    console.log("[Dashboard] Deleting deck:", deck.id, deck.name);
     try {
-      await deckService.deleteDeck(Number(deckId));
-      setDecks(decks.filter((d) => d.id !== deckId));
+      await deckService.deleteDeck(Number(deck.id));
+      setDecks((prev) => prev.filter((d) => d.id !== deck.id));
     } catch (error) {
       console.error("Failed to delete deck:", error);
     }

@@ -8,6 +8,7 @@ import { AppSidebar } from '@/components/app-sidebar'
 import { FlashcardItem } from '@/components/flashcard-item'
 import { AIInputBox } from '@/components/ai-input-box'
 import { AddCardDialog } from '@/components/add-card-dialog'
+import { EditCardDialog } from '@/components/edit-card-dialog'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { deckService } from '@/services/deck.service'
@@ -26,6 +27,7 @@ export default function DeckDetailPage() {
   const [cards, setCards] = useState<Flashcard[]>([])
   const [loading, setLoading] = useState(true)
   const [showAI, setShowAI] = useState(false)
+  const [editingCard, setEditingCard] = useState<Flashcard | null>(null)
 
   useEffect(() => {
     const loadDeckAndCards = async () => {
@@ -140,19 +142,34 @@ export default function DeckDetailPage() {
   }
 
   const handleDeleteCard = async (card: Flashcard) => {
+    console.log('[DeckDetail] Deleting card id:', card.id)
     try {
       await cardService.deleteCard(parseInt(card.id))
-      setCards(cards.filter((c) => c.id !== card.id))
-      toast({
-        title: 'Success',
-        description: 'Card deleted successfully',
-      })
+      setCards((prev) => prev.filter((c) => c.id !== card.id))
+      toast({ title: 'Success', description: 'Card deleted successfully' })
     } catch (error: any) {
-      toast({
-        title: 'Error',
-        description: 'Failed to delete card',
-        variant: 'destructive',
-      })
+      toast({ title: 'Error', description: 'Failed to delete card', variant: 'destructive' })
+    }
+  }
+
+  const handleEditCard = async (
+    card: Flashcard,
+    updates: { front: string; back: string; difficulty: 'easy' | 'medium' | 'hard' },
+  ) => {
+    console.log('[DeckDetail] Updating card id:', card.id, updates)
+    try {
+      await cardService.updateCard(parseInt(card.id), updates)
+      // Update local state so UI reflects changes instantly
+      setCards((prev) =>
+        prev.map((c) =>
+          c.id === card.id ? { ...c, ...updates } : c,
+        ),
+      )
+      toast({ title: 'Success', description: 'Card updated successfully' })
+    } catch (error: any) {
+      console.error('[DeckDetail] Edit card error:', error)
+      toast({ title: 'Error', description: 'Failed to update card', variant: 'destructive' })
+      throw error // Re-throw so EditCardDialog keeps itself open
     }
   }
 
@@ -235,6 +252,7 @@ export default function DeckDetailPage() {
                   <FlashcardItem
                     key={card.id}
                     card={card}
+                    onEdit={(c) => setEditingCard(c)}
                     onDelete={handleDeleteCard}
                   />
                 ))}
@@ -243,6 +261,13 @@ export default function DeckDetailPage() {
           </div>
         </div>
       </main>
+
+      {/* Edit card dialog — mounts once, controlled by editingCard state */}
+      <EditCardDialog
+        card={editingCard}
+        onClose={() => setEditingCard(null)}
+        onSave={handleEditCard}
+      />
     </div>
   )
 }
