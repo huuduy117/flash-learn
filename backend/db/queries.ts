@@ -20,6 +20,9 @@ export const createUser = async (
 
 export const getUserByEmail = async (email: string) => {
   try {
+    if (!email || typeof email !== "string") {
+      throw new Error("Invalid email format");
+    }
     const [rows] = await db.execute(
       "SELECT id, name, email, password_hash, created_at FROM users WHERE email = ?",
       [email],
@@ -52,11 +55,16 @@ export const createDeck = async (
   description?: string,
   color?: string,
 ) => {
-  const [result] = await db.execute(
-    "INSERT INTO decks (user_id, name, topic, description, color) VALUES (?, ?, ?, ?, ?)",
-    [userId, name, topic || null, description || null, color || null],
-  );
-  return result;
+  try {
+    const [result] = await db.execute(
+      "INSERT INTO decks (user_id, name, topic, description, color) VALUES (?, ?, ?, ?, ?)",
+      [userId, name, topic || null, description || null, color || null],
+    );
+    return result;
+  } catch (error) {
+    console.error("Error creating deck:", error);
+    throw new Error("Database query failed");
+  }
 };
 
 export const getDecksByUserId = async (userId: number) => {
