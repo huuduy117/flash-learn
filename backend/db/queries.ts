@@ -69,9 +69,10 @@ export const createDeck = async (
 
 export const getDecksByUserId = async (userId: number) => {
   const [rows] = await db.execute(
-    `SELECT d.*, COUNT(c.id) as cardCount
+    `SELECT d.*, COUNT(DISTINCT c.id) as cardCount, MAX(ss.created_at) as lastStudied
      FROM decks d
      LEFT JOIN cards c ON d.id = c.deck_id
+     LEFT JOIN study_sessions ss ON d.id = ss.deck_id
      WHERE d.user_id = ?
      GROUP BY d.id
      ORDER BY d.id DESC`,
@@ -82,8 +83,9 @@ export const getDecksByUserId = async (userId: number) => {
 
 export const getDeckById = async (id: number) => {
   const [rows] = await db.execute(
-    `SELECT d.*, COUNT(c.id) as cardCount FROM decks d
+    `SELECT d.*, COUNT(DISTINCT c.id) as cardCount, MAX(ss.created_at) as lastStudied FROM decks d
      LEFT JOIN cards c ON d.id = c.deck_id
+     LEFT JOIN study_sessions ss ON d.id = ss.deck_id
      WHERE d.id = ?
      GROUP BY d.id`,
     [id],

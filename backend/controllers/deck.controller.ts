@@ -59,6 +59,7 @@ export const getDecks = async (req: AuthRequest, res: Response) => {
       color: d.color || null,
       cardCount: d.cardCount ?? 0,
       userId: d.user_id,
+      lastStudied: d.lastStudied || null,
     }));
 
     return res.json({
@@ -101,6 +102,7 @@ export const getDeck = async (req: AuthRequest, res: Response) => {
         color: (deck as any).color || null,
         userId: (deck as any).user_id,
         cardCount: (deck as any).cardCount ?? 0,
+        lastStudied: (deck as any).lastStudied || null,
       },
     });
   } catch (error) {
@@ -149,6 +151,7 @@ export const updateDeckController = async (req: AuthRequest, res: Response) => {
         color: (updatedDeck as any).color || null,
         userId: (updatedDeck as any).user_id,
         cardCount: (updatedDeck as any).cardCount ?? 0,
+        lastStudied: (updatedDeck as any).lastStudied || null,
       },
     });
   } catch (error) {
