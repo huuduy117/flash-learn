@@ -98,6 +98,12 @@ const generateWithOpenRouter = async (topic: string, count: number): Promise<Fla
       }
 
       const data = await response.json();
+      const err = data as any;
+      if (err?.error?.code === "insufficient_quota" || err?.error?.type === "insufficient_quota") {
+        console.log("[AI Controller] OpenAI quota exceeded. Disabling OpenAI for this session.");
+        continue;
+      }
+
       const content = data.choices?.[0]?.message?.content;
       if (!content) {
         console.warn(`[AI] ${model} returned empty content`);

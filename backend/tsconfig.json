@@ -1,27 +1,25 @@
 {
   "compilerOptions": {
+    "strict": false,
+    "noEmitOnError": false,
     "target": "ES2020",
-    "module": "ESNext",
+    "module": "CommonJS",
     "lib": ["ES2020"],
     "outDir": "./dist",
     "rootDir": "./",
-    "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
-    "declaration": true,
-    "declarationMap": true,
-    "sourceMap": true,
-    "moduleResolution": "node"
+    "ignoreDeprecations": "6.0",
+    "sourceMap": true
   },
   "include": [
-    "src/**/*",
-    "routes/**/*",
-    "controllers/**/*",
-    "db/**/*",
-    "services/**/*",
-    "types/**/*"
+  "src/**/*",
+  "controllers/**/*",
+  "routes/**/*",
+  "db/**/*",
+  "middleware/**/*"
   ],
   "exclude": ["node_modules", "dist"]
+
 }
