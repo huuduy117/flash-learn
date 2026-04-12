@@ -159,7 +159,7 @@ export const deleteCard = async (id: number) => {
 
 export const updateCardReview = async (cardId: number, difficulty: string) => {
   const [result] = await db.execute(
-    `UPDATE cards SET difficulty = ? WHERE id = ?`,
+    `UPDATE cards SET difficulty = ?, repetitions = repetitions + 1 WHERE id = ?`,
     [difficulty, cardId],
   );
   return result;
