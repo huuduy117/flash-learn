@@ -40,7 +40,7 @@ app.listen(process.env.PORT, async () => {
   const dbConnected = await testConnection();
   if (!dbConnected) {
     console.error(
-      "Failed to connect to database. Please check your MySQL configuration.",
+      "Failed to connect to database. Please check your Database configuration.",
     );
   }
 });
