@@ -22,6 +22,11 @@ export interface SigninRequest {
 }
 
 export const authService = {
+  buildTokenCookie(token: string) {
+    const secure = typeof window !== "undefined" && window.location.protocol === "https:";
+    return `token=${token}; path=/; max-age=${60 * 60 * 24 * 7}; samesite=lax${secure ? "; secure" : ""}`;
+  },
+
   async signup(data: SignupRequest): Promise<AuthResponse> {
     const response = await apiClient.post<AuthResponse>("/api/auth/signup", data);
     return response.data;
@@ -55,7 +60,7 @@ export const authService = {
   setToken(token: string) {
     if (typeof window !== "undefined") {
       localStorage.setItem("token", token);
-      document.cookie = `token=${encodeURIComponent(token)}; path=/; max-age=${60 * 60 * 24 * 7}; samesite=lax`;
+      document.cookie = this.buildTokenCookie(token);
     }
   },
 
@@ -88,6 +93,6 @@ export const authService = {
       return;
     }
 
-    document.cookie = `token=${encodeURIComponent(token)}; path=/; max-age=${60 * 60 * 24 * 7}; samesite=lax`;
+    document.cookie = this.buildTokenCookie(token);
   },
 };

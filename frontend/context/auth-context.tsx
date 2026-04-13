@@ -61,6 +61,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const response = await authService.signin({ email, password });
       authService.setToken(response.token);
       authService.setUser(response.user);
+      authService.syncTokenCookie();
       setUser(response.user);
     } catch (error) {
       authService.logout();
@@ -77,6 +78,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const response = await authService.signup({ name, email, password });
       authService.setToken(response.token);
       authService.setUser(response.user);
+      authService.syncTokenCookie();
       setUser(response.user);
     } catch (error) {
       authService.logout();
