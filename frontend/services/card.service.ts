@@ -22,7 +22,7 @@ export const cardService = {
         throw new Error("Front and back content are required");
       }
 
-      const response = await apiClient.post("/cards", data);
+      const response = await apiClient.post("/api/cards", data);
       return response.data;
     } catch (error) {
       throw new Error(getErrorMessage(error));
@@ -34,7 +34,7 @@ export const cardService = {
       const response = await apiClient.get<{
         message: string;
         cards: Flashcard[];
-      }>(`/cards/deck/${deckId}`);
+      }>(`/api/cards/deck/${deckId}`);
       return response.data.cards;
     } catch (error) {
       throw new Error(getErrorMessage(error));
@@ -43,7 +43,7 @@ export const cardService = {
 
   async getCard(id: number) {
     try {
-      const response = await apiClient.get(`/cards/${id}`);
+      const response = await apiClient.get(`/api/cards/${id}`);
       return response.data.card;
     } catch (error) {
       throw new Error(getErrorMessage(error));
@@ -56,7 +56,7 @@ export const cardService = {
         throw new Error("Front and back content are required");
       }
 
-      const response = await apiClient.put(`/cards/${id}`, data);
+      const response = await apiClient.put(`/api/cards/${id}`, data);
       return response.data;
     } catch (error) {
       throw new Error(getErrorMessage(error));
@@ -65,7 +65,7 @@ export const cardService = {
 
   async deleteCard(id: number) {
     try {
-      const response = await apiClient.delete(`/cards/${id}`);
+      const response = await apiClient.delete(`/api/cards/${id}`);
       return response.data;
     } catch (error) {
       throw new Error(getErrorMessage(error));
@@ -74,7 +74,7 @@ export const cardService = {
 
   async reviewCard(id: number, difficulty: "easy" | "medium" | "hard") {
     try {
-      const response = await apiClient.post(`/cards/${id}/review`, {
+      const response = await apiClient.post(`/api/cards/${id}/review`, {
         difficulty,
       });
       return response.data;

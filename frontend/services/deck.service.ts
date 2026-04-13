@@ -23,7 +23,7 @@ export const deckService = {
         throw new Error("Deck name is required");
       }
 
-      const response = await apiClient.post("/decks", data);
+      const response = await apiClient.post("/api/decks", data);
       return response.data;
     } catch (error) {
       throw new Error(getErrorMessage(error));
@@ -33,7 +33,7 @@ export const deckService = {
   async getDecks() {
     try {
       const response = await apiClient.get<{ message: string; decks: any[] }>(
-        "/decks",
+        "/api/decks",
       );
       return response.data.decks.map((d) => ({
         id: String(d.id),
@@ -52,7 +52,7 @@ export const deckService = {
 
   async getDeck(id: number) {
     try {
-      const response = await apiClient.get(`/decks/${id}`);
+      const response = await apiClient.get(`/api/decks/${id}`);
       const d = response.data.deck;
       return {
         id: String(d.id),
@@ -75,7 +75,7 @@ export const deckService = {
         throw new Error("Deck name is required");
       }
 
-      const response = await apiClient.put(`/decks/${id}`, data);
+      const response = await apiClient.put(`/api/decks/${id}`, data);
       const d = response.data.deck;
 
       return {
@@ -95,7 +95,7 @@ export const deckService = {
 
   async deleteDeck(id: number) {
     try {
-      const response = await apiClient.delete(`/decks/${id}`);
+      const response = await apiClient.delete(`/api/decks/${id}`);
       return response.data;
     } catch (error) {
       throw new Error(getErrorMessage(error));

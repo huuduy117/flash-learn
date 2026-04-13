@@ -23,17 +23,17 @@ export interface SigninRequest {
 
 export const authService = {
   async signup(data: SignupRequest): Promise<AuthResponse> {
-    const response = await apiClient.post<AuthResponse>("/auth/signup", data);
+    const response = await apiClient.post<AuthResponse>("/api/auth/signup", data);
     return response.data;
   },
 
   async signin(data: SigninRequest): Promise<AuthResponse> {
-    const response = await apiClient.post<AuthResponse>("/auth/signin", data);
+    const response = await apiClient.post<AuthResponse>("/api/auth/signin", data);
     return response.data;
   },
 
   async getProfile() {
-    const response = await apiClient.get("/auth/profile");
+    const response = await apiClient.get("/api/auth/profile");
     return response.data;
   },
 

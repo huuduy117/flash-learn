@@ -34,7 +34,7 @@ export const sessionService = {
    */
   async createSession(data: CreateSessionRequest): Promise<CreateSessionResponse> {
     try {
-      const response = await apiClient.post<CreateSessionResponse>("/sessions", data);
+      const response = await apiClient.post<CreateSessionResponse>("/api/sessions", data);
       return response.data;
     } catch (error) {
       // Non-fatal: don't crash the study completion screen if this fails
@@ -49,7 +49,7 @@ export const sessionService = {
    */
   async getStats(): Promise<StudyStats> {
     try {
-      const response = await apiClient.get<{ message: string; stats: StudyStats }>("/sessions/stats");
+      const response = await apiClient.get<{ message: string; stats: StudyStats }>("/api/sessions/stats");
       return response.data.stats;
     } catch (error) {
       console.error("[SessionService] Failed to fetch stats:", getErrorMessage(error));

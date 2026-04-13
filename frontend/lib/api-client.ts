@@ -6,16 +6,19 @@ import axios, { AxiosInstance } from "axios";
  * NEXT_PUBLIC_API_URL = backend origin WITHOUT /api
  *   e.g. https://project-x-te8o.onrender.com
  *
- * This client automatically appends /api so every service call resolves to:
- *   https://project-x-te8o.onrender.com/api/<path>
+ * Service calls should include route prefixes explicitly (e.g. /auth/signin).
  */
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL;
-const API_URL = API_BASE ? `${API_BASE}/api` : undefined;
+const API_URL = API_BASE;
 
 // Debug logging (safe for production)
 if (!API_BASE) {
   console.warn("[api-client] ⚠ NEXT_PUBLIC_API_URL is not set — API calls will fail");
+}
+
+if (API_BASE?.includes("/api")) {
+  console.warn("[api-client] API URL should not include /api");
 }
 
 if (API_BASE?.includes("localhost")) {
@@ -23,7 +26,7 @@ if (API_BASE?.includes("localhost")) {
 }
 
 console.log("[api-client] API_BASE:", API_BASE);
-console.log("[api-client] Full baseURL:", API_URL ?? "MISSING");
+console.log("[api-client] Full baseURL:", API_BASE ?? "MISSING");
 
 // Create axios instance
 export const apiClient: AxiosInstance = axios.create({

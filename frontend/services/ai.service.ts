@@ -36,7 +36,7 @@ export const aiService = {
 
     try {
       const response = await apiClient.post<GenerateCardsResponse>(
-        "/ai/generate",
+        "/api/ai/generate",
         {
           ...data,
           topic: data.topic.trim(),
