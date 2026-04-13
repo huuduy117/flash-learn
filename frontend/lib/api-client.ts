@@ -3,22 +3,25 @@ import axios, { AxiosInstance } from "axios";
 /**
  * Centralized API client.
  *
- * NEXT_PUBLIC_API_URL should be the backend origin WITHOUT a trailing path,
- * e.g. "https://project-x-te8o.onrender.com"
+ * NEXT_PUBLIC_API_URL should be the backend origin, e.g.:
+ *   "https://project-x-te8o.onrender.com"
+ *   "https://project-x-te8o.onrender.com/api"   ← also works (we strip /api)
+ *   "http://localhost:5000"
  *
- * All backend routes are mounted under /api, so we append it here once.
+ * All backend routes are mounted under /api, so we normalise and append it.
  */
 
-const BASE_ORIGIN = process.env.NEXT_PUBLIC_API_URL;
+const raw = (process.env.NEXT_PUBLIC_API_URL || "").trim();
 
-if (!BASE_ORIGIN) {
+if (!raw) {
   console.error(
-    "[api-client] NEXT_PUBLIC_API_URL is not set! API calls will fail.",
+    "[api-client] ⚠ NEXT_PUBLIC_API_URL is not set! API calls will fail.",
   );
 }
 
-// Ensure baseURL always points to <origin>/api (strip trailing slash if any)
-const API_BASE = `${(BASE_ORIGIN || "").replace(/\/+$/, "")}/api`;
+// Strip trailing slashes and any trailing /api to avoid /api/api
+const BASE_ORIGIN = raw.replace(/\/+$/, "").replace(/\/api$/i, "");
+const API_BASE = `${BASE_ORIGIN}/api`;
 
 // Temporary debug logging — remove after confirming production works
 console.log("[api-client] API_BASE:", API_BASE);
