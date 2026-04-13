@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge'
 import { deckService } from '@/services/deck.service'
 import { cardService } from '@/services/card.service'
 import { aiService } from '@/services/ai.service'
+import { useAuth } from '@/context/auth-context'
 import { useToast } from '@/hooks/use-toast'
 import type { Flashcard, Deck } from '@/lib/types'
 
@@ -21,6 +22,7 @@ export default function DeckDetailPage() {
   const params = useParams()
   const router = useRouter()
   const { toast } = useToast()
+  const { isAuthenticated, loading: authLoading } = useAuth()
   const deckId = parseInt(params.id as string)
   
   const [deck, setDeck] = useState<Deck | null>(null)
@@ -30,6 +32,15 @@ export default function DeckDetailPage() {
   const [editingCard, setEditingCard] = useState<Flashcard | null>(null)
 
   useEffect(() => {
+    if (!authLoading && !isAuthenticated) {
+      router.push('/login')
+      return
+    }
+
+    if (authLoading) {
+      return
+    }
+
     const loadDeckAndCards = async () => {
       try {
         const [deckData, cardsData] = await Promise.all([
@@ -52,7 +63,7 @@ export default function DeckDetailPage() {
     }
 
     loadDeckAndCards()
-  }, [deckId, router, toast])
+  }, [authLoading, deckId, isAuthenticated, router, toast])
 
   if (loading) {
     return (

@@ -39,6 +39,7 @@ export const authService = {
 
   logout() {
     if (typeof window !== "undefined") {
+      document.cookie = "token=; path=/; max-age=0; samesite=lax";
       localStorage.removeItem("token");
       localStorage.removeItem("user");
     }
@@ -54,6 +55,7 @@ export const authService = {
   setToken(token: string) {
     if (typeof window !== "undefined") {
       localStorage.setItem("token", token);
+      document.cookie = `token=${encodeURIComponent(token)}; path=/; max-age=${60 * 60 * 24 * 7}; samesite=lax`;
     }
   },
 
@@ -73,5 +75,19 @@ export const authService = {
 
   isAuthenticated() {
     return this.getToken() !== null;
+  },
+
+  syncTokenCookie() {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    const token = this.getToken();
+    if (!token) {
+      document.cookie = "token=; path=/; max-age=0; samesite=lax";
+      return;
+    }
+
+    document.cookie = `token=${encodeURIComponent(token)}; path=/; max-age=${60 * 60 * 24 * 7}; samesite=lax`;
   },
 };

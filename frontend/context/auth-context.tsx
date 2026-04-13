@@ -34,6 +34,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         // Only restore if both token and user data exist
         if (storedUser && token && authService.isAuthenticated()) {
+          authService.syncTokenCookie();
           setUser(storedUser);
         } else {
           // Clear if partial data exists

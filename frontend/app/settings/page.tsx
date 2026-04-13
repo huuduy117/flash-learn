@@ -15,7 +15,7 @@ import { useAuth } from '@/context/auth-context'
 
 export default function SettingsPage() {
   const router = useRouter()
-  const { user, isAuthenticated } = useAuth()
+  const { user, isAuthenticated, loading: authLoading } = useAuth()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [notifications, setNotifications] = useState(true)
@@ -23,8 +23,12 @@ export default function SettingsPage() {
   const [darkMode, setDarkMode] = useState(false)
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (!authLoading && !isAuthenticated) {
       router.push('/login')
+      return
+    }
+
+    if (authLoading) {
       return
     }
 
@@ -32,7 +36,7 @@ export default function SettingsPage() {
       setName(user.name || '')
       setEmail(user.email || '')
     }
-  }, [isAuthenticated, router, user])
+  }, [authLoading, isAuthenticated, router, user])
 
   const initials = useMemo(
     () =>

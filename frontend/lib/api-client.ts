@@ -1,4 +1,5 @@
 import axios, { AxiosInstance } from "axios";
+import { authService } from "@/services/auth.service";
 
 /**
  * Centralized API client.
@@ -66,8 +67,7 @@ apiClient.interceptors.response.use(
 
     // Auto logout if unauthorized
     if (status === 401 && typeof window !== "undefined") {
-      localStorage.removeItem("token");
-      localStorage.removeItem("user");
+      authService.logout();
       window.location.href = "/login";
     }
 

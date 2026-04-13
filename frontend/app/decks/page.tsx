@@ -14,14 +14,18 @@ import { Deck } from "@/lib/types";
 
 export default function DecksPage() {
   const router = useRouter();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, loading: authLoading } = useAuth();
   const [decks, setDecks] = useState<Deck[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (!authLoading && !isAuthenticated) {
       router.push("/login");
+      return;
+    }
+
+    if (authLoading) {
       return;
     }
 
@@ -38,7 +42,7 @@ export default function DecksPage() {
     };
 
     loadDecks();
-  }, [isAuthenticated, router]);
+  }, [authLoading, isAuthenticated, router]);
 
   const handleDeleteDeck = async (deckId: string | number) => {
     try {

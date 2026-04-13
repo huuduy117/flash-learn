@@ -25,7 +25,7 @@ import { Deck } from "@/lib/types";
 export default function StudyModePage() {
   const params = useParams();
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, isAuthenticated, loading: authLoading } = useAuth();
   const deckId = params.id as string;
 
   const [deck, setDeck] = useState<Deck | null>(null);
@@ -40,6 +40,15 @@ export default function StudyModePage() {
   const [savedStreak, setSavedStreak] = useState<number | null>(null);
 
   useEffect(() => {
+    if (!authLoading && !isAuthenticated) {
+      router.push("/login");
+      return;
+    }
+
+    if (authLoading) {
+      return;
+    }
+
     const loadData = async () => {
       try {
         const [deckData, cardsData] = await Promise.all([
@@ -60,7 +69,7 @@ export default function StudyModePage() {
     };
 
     loadData();
-  }, [deckId]);
+  }, [authLoading, deckId, isAuthenticated, router]);
 
   /**
    * Save the session once when isComplete becomes true.
