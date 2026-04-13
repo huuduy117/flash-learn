@@ -3,69 +3,70 @@ import axios, { AxiosInstance } from "axios";
 /**
  * Centralized API client.
  *
- * NEXT_PUBLIC_API_URL should be the full backend URL including /api, e.g.:
- *   "https://project-x-te8o.onrender.com/api"
- *
- * Ensure NEXT_PUBLIC_API_URL does not fallback to localhost in production.
+ * IMPORTANT:
+ * - NEXT_PUBLIC_API_URL must be the backend base URL WITHOUT /api
+ *   Example:
+ *     https://project-x-te8o.onrender.com
  */
-
-if (!process.env.NEXT_PUBLIC_API_URL) {
-  throw new Error("Missing NEXT_PUBLIC_API_URL");
-}
-
-if (process.env.NEXT_PUBLIC_API_URL?.includes("localhost")) {
-  throw new Error("Invalid API URL in production");
-}
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL;
 
-console.log("[api-client] API_BASE:", process.env.NEXT_PUBLIC_API_URL);
+// Debug (safe for production)
+if (!API_BASE) {
+  console.warn("[api-client] Missing NEXT_PUBLIC_API_URL");
+}
 
+if (API_BASE?.includes("localhost")) {
+  console.warn("[api-client] Using localhost API (dev mode)");
+}
+
+console.log("[api-client] API_BASE:", API_BASE);
+
+// Create axios instance
 export const apiClient: AxiosInstance = axios.create({
   baseURL: API_BASE,
   headers: {
     "Content-Type": "application/json",
   },
-  timeout: 30000, // 30s timeout to handle Render cold starts
+  timeout: 30000, // handle Render cold start
 });
 
-// Attach auth token to every request
+// Attach auth token
 apiClient.interceptors.request.use(
   (config) => {
-    const token =
-      typeof window !== "undefined" ? localStorage.getItem("token") : null;
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
+    if (typeof window !== "undefined") {
+      const token = localStorage.getItem("token");
+      if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+      }
     }
     return config;
   },
   (error) => Promise.reject(error),
 );
 
-// Global response error handler
+// Global error handler
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
     const status = error.response?.status;
+    const method = error.config?.method?.toUpperCase();
     const url = error.config?.url || "unknown";
 
-    // Log every failed request for debugging
     console.error(
-      `[api-client] Request failed: ${error.config?.method?.toUpperCase()} ${url} → ${status || "NETWORK_ERROR"}`,
-      error.message,
+      `[api-client] Request failed: ${method} ${url} → ${status || "NETWORK_ERROR"}`,
+      error.message
     );
 
-    if (status === 401) {
-      // Token expired or invalid — clear auth state and redirect
-      if (typeof window !== "undefined") {
-        localStorage.removeItem("token");
-        localStorage.removeItem("user");
-        window.location.href = "/login";
-      }
+    // Auto logout if unauthorized
+    if (status === 401 && typeof window !== "undefined") {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      window.location.href = "/login";
     }
 
     return Promise.reject(error);
-  },
+  }
 );
 
 export default apiClient;
