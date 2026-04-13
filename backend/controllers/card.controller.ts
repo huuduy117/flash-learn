@@ -61,7 +61,7 @@ export const getCards = async (req: AuthRequest, res: Response) => {
       return res.status(401).json({ message: "Unauthorized" });
     }
 
-    const { deckId } = req.params;
+    const deckId = req.params.deckId as string;
 
     // Verify deck ownership
     const deck = await getDeckById(parseInt(deckId));
@@ -104,7 +104,7 @@ export const getCards = async (req: AuthRequest, res: Response) => {
 
 export const getCard = async (req: AuthRequest, res: Response) => {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
     const userId = req.userId;
 
     if (!userId) {
@@ -147,7 +147,7 @@ export const getCard = async (req: AuthRequest, res: Response) => {
 
 export const updateCardController = async (req: AuthRequest, res: Response) => {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
     const userId = req.userId;
     const { front, back, difficulty } = req.body;
 
@@ -201,7 +201,7 @@ export const updateCardController = async (req: AuthRequest, res: Response) => {
 
 export const deleteCardController = async (req: AuthRequest, res: Response) => {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
     const userId = req.userId;
 
     if (!userId) {
@@ -234,7 +234,7 @@ export const deleteCardController = async (req: AuthRequest, res: Response) => {
 
 export const reviewCard = async (req: AuthRequest, res: Response) => {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
     const userId = req.userId;
     const { difficulty } = req.body;
 

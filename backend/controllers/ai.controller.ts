@@ -93,7 +93,7 @@ const generateWithOpenRouter = async (topic: string, count: number): Promise<Fla
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        console.warn(`[AI] ${model} failed:`, errorData.error?.message || response.statusText);
+        console.warn(`[AI] ${model} failed:`, (errorData as any).error?.message || response.statusText);
         continue;
       }
 
@@ -104,7 +104,7 @@ const generateWithOpenRouter = async (topic: string, count: number): Promise<Fla
         continue;
       }
 
-      const content = data.choices?.[0]?.message?.content;
+      const content = (data as any).choices?.[0]?.message?.content;
       if (!content) {
         console.warn(`[AI] ${model} returned empty content`);
         continue;

@@ -51,7 +51,7 @@ export const getDecks = async (req: AuthRequest, res: Response) => {
 
     const decks = await getDecksByUserId(userId);
 
-    const mappedDecks = decks.map((d: any) => ({
+    const mappedDecks = (decks as any[]).map((d: any) => ({
       id: d.id,
       name: d.name || "",
       topic: d.topic || "",
@@ -74,7 +74,7 @@ export const getDecks = async (req: AuthRequest, res: Response) => {
 
 export const getDeck = async (req: AuthRequest, res: Response) => {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
     const userId = req.userId;
 
     if (!userId) {
@@ -113,7 +113,7 @@ export const getDeck = async (req: AuthRequest, res: Response) => {
 
 export const updateDeckController = async (req: AuthRequest, res: Response) => {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
     const userId = req.userId;
     const { name, topic, description, color } = req.body;
 
@@ -162,7 +162,7 @@ export const updateDeckController = async (req: AuthRequest, res: Response) => {
 
 export const deleteDeckController = async (req: AuthRequest, res: Response) => {
   try {
-    const { id } = req.params;
+    const id = req.params.id as string;
     const userId = req.userId;
 
     if (!userId) {
