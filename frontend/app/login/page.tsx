@@ -31,7 +31,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!isInitializing && isAuthenticated) {
-      router.replace("/decks");
+      router.replace("/");
     }
   }, [isAuthenticated, isInitializing, router]);
 
@@ -46,7 +46,7 @@ export default function LoginPage() {
         title: "Success",
         description: "Signed in successfully",
       });
-      router.replace("/decks");
+      router.replace("/");
     } catch (error: any) {
       toast({
         title: "Error",

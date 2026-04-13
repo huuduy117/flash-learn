@@ -32,7 +32,7 @@ export default function RegisterPage() {
 
   useEffect(() => {
     if (!isInitializing && isAuthenticated) {
-      router.replace("/decks");
+      router.replace("/");
     }
   }, [isAuthenticated, isInitializing, router]);
 
@@ -48,7 +48,7 @@ export default function RegisterPage() {
         title: "Success",
         description: "Account created successfully",
       });
-      router.replace("/decks");
+      router.replace("/");
     } catch (error: any) {
       toast({
         title: "Error",
