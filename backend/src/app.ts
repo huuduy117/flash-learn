@@ -24,12 +24,10 @@ app.use("/api/test", testRoutes);
 
 // Health check
 app.get("/api/health", (req, res) => {
-  // Keep this lightweight so it works even when DB/Auth is misconfigured.
   res.status(200).json({
     ok: true,
     service: "FlashLearn API",
     time: new Date().toISOString(),
-    // Helpful when debugging reverse-proxy / port issues.
     requestPath: req.path,
   });
 });
@@ -40,16 +38,11 @@ app.get("/", (req, res) => {
 
 app.listen(process.env.PORT, async () => {
   console.log(`Server running on port ${process.env.PORT}`);
-  console.log("Gemini API Key set:", !!process.env.GEMINI_API_KEY);
-  console.log("OpenAI API Key set:", !!process.env.OPENAI_API_KEY);
-  console.log("DB_USER:", process.env.DB_USER);
-  console.log("DB_PASSWORD:", process.env.DB_PASSWORD);
-
   // Test database connection
   const dbConnected = await testConnection();
   if (!dbConnected) {
     console.error(
-      "Failed to connect to database. Please check your MySQL configuration.",
+      "Failed to connect to database. Please check your Postgres configuration.",
     );
   }
 });
