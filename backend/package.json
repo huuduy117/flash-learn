@@ -2,11 +2,12 @@
   "name": "backend",
   "version": "1.0.0",
   "type": "module",
-  "main": "dist/app.js",
+  "main": "dist/src/app.js",
   "scripts": {
     "dev": "tsx src/app.ts",
     "build": "tsc",
-    "start": "npx tsx src/app.ts"
+    "postinstall": "npm run build",
+    "start": "node dist/src/app.js"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
