@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx src/app.ts",
     "build": "tsc",
-    "start": "tsx src/app.ts"
+    "start": "npx tsx src/app.ts"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
