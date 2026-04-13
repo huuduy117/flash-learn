@@ -11,19 +11,12 @@ import axios, { AxiosInstance } from "axios";
  * All backend routes are mounted under /api, so we normalise and append it.
  */
 
-const raw = (process.env.NEXT_PUBLIC_API_URL || "").trim();
-
-if (!raw) {
-  console.error(
-    "[api-client] ⚠ NEXT_PUBLIC_API_URL is not set! API calls will fail.",
-  );
+if (!process.env.NEXT_PUBLIC_API_URL) {
+  throw new Error("Missing NEXT_PUBLIC_API_URL");
 }
 
-// Strip trailing slashes and any trailing /api to avoid /api/api
-const BASE_ORIGIN = raw.replace(/\/+$/, "").replace(/\/api$/i, "");
-const API_BASE = `${BASE_ORIGIN}/api`;
+const API_BASE = process.env.NEXT_PUBLIC_API_URL + "/api";
 
-// Temporary debug logging — remove after confirming production works
 console.log("[api-client] API_BASE:", API_BASE);
 
 export const apiClient: AxiosInstance = axios.create({
