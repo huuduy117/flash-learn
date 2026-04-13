@@ -1,7 +1,6 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "type": "module",
   "main": "dist/src/app.js",
   "scripts": {
     "dev": "tsx src/app.ts",
