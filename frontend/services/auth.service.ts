@@ -23,8 +23,10 @@ export interface SigninRequest {
 
 export const authService = {
   buildTokenCookie(token: string) {
-    const secure = typeof window !== "undefined" && window.location.protocol === "https:";
-    return `token=${token}; path=/; max-age=${60 * 60 * 24 * 7}; samesite=lax${secure ? "; secure" : ""}`;
+    const isHttps =
+      typeof window !== "undefined" && window.location.protocol === "https:";
+    const sameSite = isHttps ? "none" : "lax";
+    return `token=${encodeURIComponent(token)}; path=/; max-age=${60 * 60 * 24 * 7}; samesite=${sameSite}${isHttps ? "; secure" : ""}`;
   },
 
   async signup(data: SignupRequest): Promise<AuthResponse> {
