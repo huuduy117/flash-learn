@@ -12,6 +12,7 @@ export interface User {
 interface AuthContextType {
   user: User | null;
   loading: boolean;
+  isInitializing: boolean;
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<void>;
   signup: (name: string, email: string, password: string) => Promise<void>;
@@ -22,8 +23,8 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [isHydrated, setIsHydrated] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [isInitializing, setIsInitializing] = useState(true);
 
   // Restore authentication on mount (and only on mount)
   useEffect(() => {
@@ -47,8 +48,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         console.error("Error restoring auth:", error);
         setUser(null);
       } finally {
-        setLoading(false);
-        setIsHydrated(true);
+        setIsInitializing(false);
       }
     };
 
@@ -97,7 +97,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       value={{
         user,
         loading,
-        isAuthenticated: !!user && isHydrated,
+        isInitializing,
+        isAuthenticated: !!user,
         login,
         signup,
         logout,

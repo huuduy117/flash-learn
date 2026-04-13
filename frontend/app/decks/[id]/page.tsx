@@ -22,7 +22,7 @@ export default function DeckDetailPage() {
   const params = useParams()
   const router = useRouter()
   const { toast } = useToast()
-  const { isAuthenticated, loading: authLoading } = useAuth()
+  const { isAuthenticated, isInitializing } = useAuth()
   const deckId = parseInt(params.id as string)
   
   const [deck, setDeck] = useState<Deck | null>(null)
@@ -32,12 +32,12 @@ export default function DeckDetailPage() {
   const [editingCard, setEditingCard] = useState<Flashcard | null>(null)
 
   useEffect(() => {
-    if (!authLoading && !isAuthenticated) {
+    if (!isInitializing && !isAuthenticated) {
       router.push('/login')
       return
     }
 
-    if (authLoading) {
+    if (isInitializing) {
       return
     }
 
@@ -63,7 +63,7 @@ export default function DeckDetailPage() {
     }
 
     loadDeckAndCards()
-  }, [authLoading, deckId, isAuthenticated, router, toast])
+  }, [deckId, isAuthenticated, isInitializing, router, toast])
 
   if (loading) {
     return (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Flame, Eye, EyeOff } from "lucide-react";
@@ -21,7 +21,7 @@ import { useToast } from "@/hooks/use-toast";
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { signup } = useAuth();
+  const { signup, isAuthenticated, isInitializing } = useAuth();
   const { toast } = useToast();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -29,6 +29,12 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    if (!isInitializing && isAuthenticated) {
+      router.replace("/decks");
+    }
+  }, [isAuthenticated, isInitializing, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,7 +48,7 @@ export default function RegisterPage() {
         title: "Success",
         description: "Account created successfully",
       });
-      router.push("/");
+      router.replace("/decks");
     } catch (error: any) {
       toast({
         title: "Error",

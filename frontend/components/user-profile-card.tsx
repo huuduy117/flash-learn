@@ -1,6 +1,5 @@
 'use client'
 
-import Link from 'next/link'
 import { Flame, BookOpen, Play } from 'lucide-react'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -73,9 +72,8 @@ export function UserProfileCard({ user, quote, onLogout }: UserProfileCardProps)
           variant="outline"
           className="w-full rounded-xl"
           onClick={onLogout}
-          asChild
         >
-          <Link href="/login">Log out</Link>
+          Log out
         </Button>
       </CardContent>
     </Card>

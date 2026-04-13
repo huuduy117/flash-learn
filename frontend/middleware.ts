@@ -12,7 +12,7 @@ export function middleware(req: NextRequest) {
   }
 
   if (token && isAuthPage) {
-    return NextResponse.redirect(new URL("/", req.url));
+    return NextResponse.redirect(new URL("/decks", req.url));
   }
 
   return NextResponse.next();

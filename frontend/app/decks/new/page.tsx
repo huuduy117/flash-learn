@@ -16,7 +16,7 @@ import { useToast } from '@/hooks/use-toast'
 
 export default function NewDeckPage() {
   const router = useRouter()
-  const { isAuthenticated, loading: authLoading } = useAuth()
+  const { isAuthenticated, isInitializing } = useAuth()
   const { toast } = useToast()
   const [name, setName] = useState('')
   const [topic, setTopic] = useState('')
@@ -24,10 +24,10 @@ export default function NewDeckPage() {
   const [isLoading, setIsLoading] = useState(false)
 
   useEffect(() => {
-    if (!authLoading && !isAuthenticated) {
+    if (!isInitializing && !isAuthenticated) {
       router.push('/login')
     }
-  }, [authLoading, isAuthenticated, router])
+  }, [isAuthenticated, isInitializing, router])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()

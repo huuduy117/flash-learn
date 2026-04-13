@@ -60,7 +60,7 @@ function buildStreakDays(studyDates: string[]): StreakDay[] {
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { user, isAuthenticated, loading: authLoading, logout } = useAuth();
+  const { user, isAuthenticated, isInitializing, logout } = useAuth();
   const [decks, setDecks] = useState<Deck[]>([]);
   const [stats, setStats] = useState<StudyStats>({
     streak: 0,
@@ -73,12 +73,12 @@ export default function DashboardPage() {
   const quote = getDailyQuote();
 
   useEffect(() => {
-    if (!authLoading && !isAuthenticated) {
+    if (!isInitializing && !isAuthenticated) {
       router.push("/login");
       return;
     }
 
-    if (authLoading) {
+    if (isInitializing) {
       return;
     }
 
@@ -100,11 +100,11 @@ export default function DashboardPage() {
     };
 
     loadAll();
-  }, [authLoading, isAuthenticated, router]);
+  }, [isAuthenticated, isInitializing, router]);
 
   const handleLogout = () => {
     logout();
-    router.push("/login");
+    router.replace("/login");
   };
 
   const handleDeleteDeck = async (deck: Deck) => {

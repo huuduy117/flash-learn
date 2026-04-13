@@ -15,7 +15,7 @@ import { Deck } from '@/lib/types'
 
 export default function StudyPage() {
   const router = useRouter()
-  const { isAuthenticated, loading: authLoading } = useAuth()
+  const { isAuthenticated, isInitializing } = useAuth()
   const [decks, setDecks] = useState<Deck[]>([])
   const [stats, setStats] = useState<StudyStats>({
     streak: 0,
@@ -27,12 +27,12 @@ export default function StudyPage() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    if (!authLoading && !isAuthenticated) {
+    if (!isInitializing && !isAuthenticated) {
       router.push('/login')
       return
     }
 
-    if (authLoading) {
+    if (isInitializing) {
       return
     }
 
@@ -53,7 +53,7 @@ export default function StudyPage() {
     }
 
     loadData()
-  }, [authLoading, isAuthenticated, router])
+  }, [isAuthenticated, isInitializing, router])
 
   const totalCards = useMemo(
     () => decks.reduce((sum, deck) => sum + (deck.cardCount || 0), 0),
