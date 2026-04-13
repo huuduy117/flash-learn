@@ -6,7 +6,6 @@ import deckRoutes from "../routes/deck.routes";
 import cardRoutes from "../routes/card.routes";
 import aiRoutes from "../routes/ai.routes";
 import sessionRoutes from "../routes/session.routes";
-import testRoutes from "../routes/test.routes";
 import { testConnection } from "../db/index";
 
 const app = express();
@@ -20,7 +19,6 @@ app.use("/api/decks", deckRoutes);
 app.use("/api/cards", cardRoutes);
 app.use("/api/ai", aiRoutes);
 app.use("/api/sessions", sessionRoutes);
-app.use("/api/test", testRoutes);
 
 // Health check
 app.get("/api/health", (req, res) => {
@@ -42,7 +40,7 @@ app.listen(process.env.PORT, async () => {
   const dbConnected = await testConnection();
   if (!dbConnected) {
     console.error(
-      "Failed to connect to database. Please check your Postgres configuration.",
+      "Failed to connect to database. Please check your MySQL configuration.",
     );
   }
 });
