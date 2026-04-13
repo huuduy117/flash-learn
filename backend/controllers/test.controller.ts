@@ -2,7 +2,7 @@ import { db } from "../db";
 
 export const testDB = async (req, res) => {
   try {
-    const [rows] = await db.execute("SELECT 1 + 1 AS result");
+    const { rows } = await db.query("SELECT 1 + 1 AS result");
     res.json({
       message: "DB connected",
       data: rows,

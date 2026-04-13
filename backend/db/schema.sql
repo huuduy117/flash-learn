@@ -1,9 +1,9 @@
 CREATE DATABASE IF NOT EXISTS flashcard_app;
-USE flashcard_app;
+-- Postgres doesn't strictly use "USE", connections are database-specific. So omit `USE flashcard_app;`
 
 -- Users
 CREATE TABLE IF NOT EXISTS users (
-  id INT AUTO_INCREMENT PRIMARY KEY,
+  id SERIAL PRIMARY KEY,
   name VARCHAR(255) NOT NULL,
   email VARCHAR(255) NOT NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL,
@@ -15,14 +15,14 @@ CREATE TABLE IF NOT EXISTS users (
 
 -- Decks
 CREATE TABLE IF NOT EXISTS decks (
-  id INT AUTO_INCREMENT PRIMARY KEY,
+  id SERIAL PRIMARY KEY,
   user_id INT NOT NULL,
   name VARCHAR(255) NOT NULL,
   topic VARCHAR(255) NULL,
   description TEXT NULL,
   color VARCHAR(50) NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_decks_user
     FOREIGN KEY (user_id) REFERENCES users(id)
     ON DELETE CASCADE
@@ -31,15 +31,15 @@ CREATE TABLE IF NOT EXISTS decks (
 
 -- Cards
 CREATE TABLE IF NOT EXISTS cards (
-  id INT AUTO_INCREMENT PRIMARY KEY,
+  id SERIAL PRIMARY KEY,
   deck_id INT NOT NULL,
   front TEXT NOT NULL,
   back TEXT NOT NULL,
-  difficulty ENUM('easy', 'medium', 'hard') DEFAULT 'medium',
+  difficulty TEXT CHECK(difficulty IN ('easy', 'medium', 'hard')) DEFAULT 'medium',
   repetitions INT NOT NULL DEFAULT 0,
   next_review TIMESTAMP NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_cards_deck
     FOREIGN KEY (deck_id) REFERENCES decks(id)
     ON DELETE CASCADE
@@ -48,7 +48,7 @@ CREATE TABLE IF NOT EXISTS cards (
 
 -- Study Sessions
 CREATE TABLE IF NOT EXISTS study_sessions (
-  id INT AUTO_INCREMENT PRIMARY KEY,
+  id SERIAL PRIMARY KEY,
   user_id INT NOT NULL,
   deck_id INT NOT NULL,
   correct_answers INT NOT NULL DEFAULT 0,
@@ -64,7 +64,7 @@ CREATE TABLE IF NOT EXISTS study_sessions (
     ON UPDATE CASCADE
 );
 
-CREATE INDEX idx_decks_user_id ON decks(user_id);
-CREATE INDEX idx_cards_deck_id ON cards(deck_id);
-CREATE INDEX idx_cards_next_review ON cards(next_review);
-CREATE INDEX idx_study_sessions_user_deck ON study_sessions(user_id, deck_id);
+CREATE INDEX IF NOT EXISTS idx_decks_user_id ON decks(user_id);
+CREATE INDEX IF NOT EXISTS idx_cards_deck_id ON cards(deck_id);
+CREATE INDEX IF NOT EXISTS idx_cards_next_review ON cards(next_review);
+CREATE INDEX IF NOT EXISTS idx_study_sessions_user_deck ON study_sessions(user_id, deck_id);
