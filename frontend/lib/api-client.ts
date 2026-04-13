@@ -3,21 +3,23 @@ import axios, { AxiosInstance } from "axios";
 /**
  * Centralized API client.
  *
- * NEXT_PUBLIC_API_URL should be the backend origin, e.g.:
- *   "https://project-x-te8o.onrender.com"
- *   "https://project-x-te8o.onrender.com/api"   ← also works (we strip /api)
- *   "http://localhost:5000"
+ * NEXT_PUBLIC_API_URL should be the full backend URL including /api, e.g.:
+ *   "https://project-x-te8o.onrender.com/api"
  *
- * All backend routes are mounted under /api, so we normalise and append it.
+ * Ensure NEXT_PUBLIC_API_URL does not fallback to localhost in production.
  */
 
 if (!process.env.NEXT_PUBLIC_API_URL) {
   throw new Error("Missing NEXT_PUBLIC_API_URL");
 }
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL + "/api";
+if (process.env.NEXT_PUBLIC_API_URL?.includes("localhost")) {
+  throw new Error("Invalid API URL in production");
+}
 
-console.log("[api-client] API_BASE:", API_BASE);
+const API_BASE = process.env.NEXT_PUBLIC_API_URL;
+
+console.log("[api-client] API_BASE:", process.env.NEXT_PUBLIC_API_URL);
 
 export const apiClient: AxiosInstance = axios.create({
   baseURL: API_BASE,
