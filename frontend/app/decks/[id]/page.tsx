@@ -32,6 +32,8 @@ export default function DeckDetailPage() {
   const createCardMutation = useCreateCard()
   const updateCardMutation = useUpdateCard()
   const deleteCardMutation = useDeleteCard()
+  const [showAI, setShowAI] = useState(false)
+  const [editingCard, setEditingCard] = useState<Flashcard | null>(null)
 
   const loading = isInitializing || isDeckLoading || isCardsLoading
 
@@ -69,9 +71,6 @@ export default function DeckDetailPage() {
       </div>
     )
   }
-
-  const [showAI, setShowAI] = useState(false)
-  const [editingCard, setEditingCard] = useState<Flashcard | null>(null)
 
   const handleAddCard = async (cardData: { front: string; back: string; difficulty: 'easy' | 'medium' | 'hard' }) => {
     try {
