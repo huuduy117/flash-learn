@@ -33,7 +33,6 @@ export default function RegisterPage() {
   useEffect(() => {
     if (!isInitializing && isAuthenticated) {
       router.replace("/");
-      router.refresh();
     }
   }, [isAuthenticated, isInitializing, router]);
 
@@ -49,9 +48,7 @@ export default function RegisterPage() {
         title: "Success",
         description: "Account created successfully",
       });
-      await Promise.resolve();
       router.replace("/");
-      router.refresh();
     } catch (error: any) {
       toast({
         title: "Error",

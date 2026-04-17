@@ -11,8 +11,8 @@ import { UserProfileCard } from "@/components/user-profile-card";
 import { StreakCalendar } from "@/components/streak-calendar";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/auth-context";
-import { deckService } from "@/services/deck.service";
-import { sessionService, StudyStats } from "@/services/session.service";
+import { useDecks, useDeleteDeck } from "@/hooks/use-decks";
+import { useStudyStats } from "@/hooks/use-study-stats";
 import { Deck, StreakDay } from "@/lib/types";
 
 // A pool of learning quotes — rotated by day so it changes daily
@@ -61,45 +61,18 @@ function buildStreakDays(studyDates: string[]): StreakDay[] {
 export default function DashboardPage() {
   const router = useRouter();
   const { user, isAuthenticated, isInitializing, logout } = useAuth();
-  const [decks, setDecks] = useState<Deck[]>([]);
-  const [stats, setStats] = useState<StudyStats>({
-    streak: 0,
-    totalCards: 0,
-    studiedToday: 0,
-    studyDates: [],
-    lastStudyDate: null,
-  });
-  const [loading, setLoading] = useState(true);
+  
+  const { data: decks = [], isLoading: isDecksLoading } = useDecks();
+  const { data: stats, isLoading: isStatsLoading } = useStudyStats();
+  const deleteDeckMutation = useDeleteDeck();
+  
+  const loading = isInitializing || isDecksLoading || isStatsLoading;
   const quote = getDailyQuote();
 
   useEffect(() => {
     if (!isInitializing && !isAuthenticated) {
       router.push("/login");
-      return;
     }
-
-    if (isInitializing) {
-      return;
-    }
-
-    const loadAll = async () => {
-      try {
-        // Fetch decks and stats in parallel
-        const [fetchedDecks, fetchedStats] = await Promise.all([
-          deckService.getDecks(),
-          sessionService.getStats(),
-        ]);
-        setDecks(fetchedDecks);
-        setStats(fetchedStats);
-      } catch (error) {
-        console.error("Failed to load dashboard data:", error);
-        setDecks([]);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadAll();
   }, [isAuthenticated, isInitializing, router]);
 
   const handleLogout = () => {
@@ -110,8 +83,7 @@ export default function DashboardPage() {
   const handleDeleteDeck = async (deck: Deck) => {
     console.log("[Dashboard] Deleting deck:", deck.id, deck.name);
     try {
-      await deckService.deleteDeck(Number(deck.id));
-      setDecks((prev) => prev.filter((d) => d.id !== deck.id));
+      await deleteDeckMutation.mutateAsync(Number(deck.id));
     } catch (error) {
       console.error("Failed to delete deck:", error);
     }
@@ -200,16 +172,16 @@ export default function DashboardPage() {
                     email: user.email,
                     avatar: "/placeholder.svg?height=80&width=80",
                     role: "Member",
-                    streak: stats.streak,
-                    totalCards: stats.totalCards,
-                    studiedToday: stats.studiedToday,
+                    streak: stats?.streak ?? 0,
+                    totalCards: stats?.totalCards ?? 0,
+                    studiedToday: stats?.studiedToday ?? 0,
                   }}
                   quote={quote}
                   onLogout={handleLogout}
                 />
               )}
               {/* Streak Calendar built from real study dates */}
-              <StreakCalendar streakDays={buildStreakDays(stats.studyDates)} />
+              <StreakCalendar streakDays={buildStreakDays(stats?.studyDates ?? [])} />
             </div>
           </div>
         </div>

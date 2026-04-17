@@ -9,45 +9,26 @@ import { DeckCard } from "@/components/deck-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/auth-context";
-import { deckService } from "@/services/deck.service";
+import { useDecks, useDeleteDeck } from "@/hooks/use-decks";
 import { Deck } from "@/lib/types";
 
 export default function DecksPage() {
   const router = useRouter();
   const { isAuthenticated, isInitializing } = useAuth();
-  const [decks, setDecks] = useState<Deck[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: decks = [], isLoading: isDecksLoading } = useDecks();
+  const deleteDeckMutation = useDeleteDeck();
+  const loading = isInitializing || isDecksLoading;
   const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     if (!isInitializing && !isAuthenticated) {
       router.push("/login");
-      return;
     }
-
-    if (isInitializing) {
-      return;
-    }
-
-    const loadDecks = async () => {
-      try {
-        const fetchedDecks = await deckService.getDecks();
-        setDecks(fetchedDecks);
-      } catch (error) {
-        console.error("Failed to load decks:", error);
-        setDecks([]);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadDecks();
   }, [isAuthenticated, isInitializing, router]);
 
-  const handleDeleteDeck = async (deckId: string | number) => {
+  const handleDeleteDeck = async (deck: Deck) => {
     try {
-      await deckService.deleteDeck(Number(deckId));
-      setDecks((prev) => prev.filter((d) => String(d.id) !== String(deckId)));
+      await deleteDeckMutation.mutateAsync(Number(deck.id));
     } catch (error) {
       console.error("Failed to delete deck:", error);
     }

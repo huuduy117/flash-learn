@@ -4,11 +4,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 import type { StreakDay } from '@/lib/types'
 
+import React, { memo, useMemo } from 'react'
+
 interface StreakCalendarProps {
   streakDays: StreakDay[]
 }
 
-export function StreakCalendar({ streakDays }: StreakCalendarProps) {
+export const StreakCalendar = memo(function StreakCalendar({ streakDays }: StreakCalendarProps) {
   const today = new Date()
   const currentMonth = today.getMonth()
   const currentYear = today.getFullYear()
@@ -35,16 +37,22 @@ export function StreakCalendar({ streakDays }: StreakCalendarProps) {
     calendarDays.push(day)
   }
   
-  // Check if a day was studied
+  const studiedDatesSet = useMemo(() => {
+    const set = new Set<string>()
+    streakDays.forEach(sd => {
+      if (sd.studied) {
+        // Note: Using adjusted local string to avoid timezone offset shifts that toISOString() could cause
+        const d = sd.date
+        const ds = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+        set.add(ds)
+      }
+    })
+    return set
+  }, [streakDays])
+
   const isDayStudied = (day: number): boolean => {
-    const date = new Date(currentYear, currentMonth, day)
-    return streakDays.some(
-      (sd) =>
-        sd.studied &&
-        sd.date.getDate() === date.getDate() &&
-        sd.date.getMonth() === date.getMonth() &&
-        sd.date.getFullYear() === date.getFullYear()
-    )
+    const ds = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+    return studiedDatesSet.has(ds)
   }
   
   const isToday = (day: number): boolean => {
@@ -87,4 +95,4 @@ export function StreakCalendar({ streakDays }: StreakCalendarProps) {
       </CardContent>
     </Card>
   )
-}
+})

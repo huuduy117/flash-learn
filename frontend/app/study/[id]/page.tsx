@@ -15,12 +15,11 @@ import {
   CardTitle,
   CardDescription,
 } from "@/components/ui/card";
-import { deckService } from "@/services/deck.service";
-import { cardService } from "@/services/card.service";
 import { sessionService } from "@/services/session.service";
 import { useAuth } from "@/context/auth-context";
-import type { Flashcard } from "@/lib/types";
-import { Deck } from "@/lib/types";
+import { useDeck } from "@/hooks/use-deck";
+import { useDeckCards, useReviewCard } from "@/hooks/use-cards";
+import type { Flashcard, Deck } from "@/lib/types";
 
 export default function StudyModePage() {
   const params = useParams();
@@ -28,48 +27,35 @@ export default function StudyModePage() {
   const { user, isAuthenticated, isInitializing } = useAuth();
   const deckId = params.id as string;
 
+  const { data: fetchedDeck, isLoading: isDeckLoading } = useDeck(Number(deckId));
+  const { data: fetchedCards = [], isLoading: isCardsLoading } = useDeckCards(Number(deckId));
+  const reviewMutation = useReviewCard();
+
   const [deck, setDeck] = useState<Deck | null>(null);
   const [cards, setCards] = useState<Flashcard[]>([]);
   const [initialCards, setInitialCards] = useState<Flashcard[]>([]);
-  const [loading, setLoading] = useState(true);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
   const [isComplete, setIsComplete] = useState(false);
   const [cardKey, setCardKey] = useState(0);
   const [sessionSaved, setSessionSaved] = useState(false);
   const [savedStreak, setSavedStreak] = useState<number | null>(null);
+  const loading = isInitializing || isDeckLoading || isCardsLoading;
 
   useEffect(() => {
     if (!isInitializing && !isAuthenticated) {
       router.push("/login");
-      return;
     }
+  }, [isAuthenticated, isInitializing, router]);
 
-    if (isInitializing) {
-      return;
+  // Sync query data to local state for the study session
+  useEffect(() => {
+    if (fetchedDeck) setDeck(fetchedDeck);
+    if (fetchedCards.length > 0 && initialCards.length === 0) {
+      setCards(fetchedCards);
+      setInitialCards(fetchedCards);
     }
-
-    const loadData = async () => {
-      try {
-        const [deckData, cardsData] = await Promise.all([
-          deckService.getDeck(Number(deckId)),
-          cardService.getCards(Number(deckId)),
-        ]);
-        setDeck(deckData);
-        setCards(cardsData);
-        setInitialCards(cardsData);
-      } catch (error) {
-        console.error("Failed to load study data:", error);
-        setDeck(null);
-        setCards([]);
-        setInitialCards([]);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadData();
-  }, [deckId, isAuthenticated, isInitializing, router]);
+  }, [fetchedDeck, fetchedCards, initialCards.length]);
 
   /**
    * Save the session once when isComplete becomes true.
@@ -121,15 +107,10 @@ export default function StudyModePage() {
     [currentIndex, cards.length, correctCount, initialCards.length, saveSession],
   );
 
-  const handleAgain = async () => {
+  const handleAgain = () => {
     if (currentCard?.id) {
-      try {
-        await cardService.reviewCard(Number(currentCard.id), "hard");
-      } catch (error) {
-        console.error("Failed to record review:", error);
-      }
+      reviewMutation.mutate({ id: Number(currentCard.id), difficulty: "hard" });
     }
-
     const newCards = [...cards];
     const card = newCards.splice(currentIndex, 1)[0];
     newCards.push(card);
@@ -137,24 +118,16 @@ export default function StudyModePage() {
     setCardKey((k) => k + 1);
   };
 
-  const handleGood = async () => {
+  const handleGood = () => {
     if (currentCard?.id) {
-      try {
-        await cardService.reviewCard(Number(currentCard.id), "medium");
-      } catch (error) {
-        console.error("Failed to record review:", error);
-      }
+      reviewMutation.mutate({ id: Number(currentCard.id), difficulty: "medium" });
     }
     handleNext(true);
   };
 
-  const handleEasy = async () => {
+  const handleEasy = () => {
     if (currentCard?.id) {
-      try {
-        await cardService.reviewCard(Number(currentCard.id), "easy");
-      } catch (error) {
-        console.error("Failed to record review:", error);
-      }
+      reviewMutation.mutate({ id: Number(currentCard.id), difficulty: "easy" });
     }
     handleNext(true);
   };

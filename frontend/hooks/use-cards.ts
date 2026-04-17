@@ -1,98 +1,58 @@
-/**
- * Custom hook for managing flashcard data
- */
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { cardService } from '@/services/card.service'
+import { queryKeys } from '@/lib/query-keys'
+import type { Flashcard } from '@/lib/types'
 
-import { useCallback, useState } from "react";
-import { Flashcard } from "@/lib/types";
-import { cardService } from "@/services/card.service";
-import { getErrorMessage } from "@/lib/error-handler";
+export function useDeckCards(deckId: number) {
+  return useQuery({
+    queryKey: queryKeys.cards.byDeck(deckId),
+    queryFn: () => cardService.getCards(deckId),
+    enabled: !!deckId,
+  })
+}
 
-export const useCards = (deckId: number) => {
-  const [cards, setCards] = useState<Flashcard[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const fetchCards = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const fetchedCards = await cardService.getCards(deckId);
-      setCards(fetchedCards);
-    } catch (err) {
-      const errorMsg = getErrorMessage(err);
-      setError(errorMsg);
-      setCards([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [deckId]);
-
-  const createCard = useCallback(async (data: any) => {
-    try {
-      const response = await cardService.createCard(data);
-      const newCard = response.card;
-      // Optimistic update
-      setCards((prev) => [newCard, ...prev]);
-      return newCard;
-    } catch (err) {
-      throw new Error(getErrorMessage(err));
-    }
-  }, []);
-
-  const updateCard = useCallback(async (id: number, data: any) => {
-    try {
-      const response = await cardService.updateCard(id, data);
-      const updatedCard = response.card;
-      // Update state with new card data
-      setCards((prev) =>
-        prev.map((c) => (String(c.id) === String(id) ? updatedCard : c)),
-      );
-      return updatedCard;
-    } catch (err) {
-      throw new Error(getErrorMessage(err));
-    }
-  }, []);
-
-  const deleteCard = useCallback(async (id: number) => {
-    try {
-      await cardService.deleteCard(id);
-      // Optimistic delete
-      setCards((prev) => prev.filter((c) => String(c.id) !== String(id)));
-    } catch (err) {
-      throw new Error(getErrorMessage(err));
-    }
-  }, []);
-
-  const reviewCard = useCallback(
-    async (id: number, difficulty: "easy" | "medium" | "hard") => {
-      try {
-        await cardService.reviewCard(id, difficulty);
-        // Update card difficulty
-        setCards((prev) =>
-          prev.map((c) =>
-            String(c.id) === String(id) ? { ...c, difficulty } : c,
-          ),
-        );
-      } catch (err) {
-        throw new Error(getErrorMessage(err));
-      }
+export function useCreateCard() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: { deckId: number; front: string; back: string; difficulty: 'easy' | 'medium' | 'hard' }) => 
+      cardService.createCard(data),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.cards.byDeck(variables.deckId) })
+      // Also invalidate deck details because cardCount increased
+      queryClient.invalidateQueries({ queryKey: queryKeys.decks.detail(variables.deckId) })
+      queryClient.invalidateQueries({ queryKey: queryKeys.decks.list() })
     },
-    [],
-  );
+  })
+}
 
-  const refetch = useCallback(() => {
-    return fetchCards();
-  }, [fetchCards]);
+export function useUpdateCard() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number; data: any }) => cardService.updateCard(id, data),
+    onSuccess: (response, variables) => {
+      // Assuming response contains the updated card or we can infer deckId from somewhere
+      // In this app, cards fetch by deckId, we might need to invalidate all cards if we don't know the deckId
+      queryClient.invalidateQueries({ queryKey: queryKeys.cards.all })
+    },
+  })
+}
 
-  return {
-    cards,
-    loading,
-    error,
-    fetchCards,
-    createCard,
-    updateCard,
-    deleteCard,
-    reviewCard,
-    refetch,
-  };
-};
+export function useDeleteCard() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => cardService.deleteCard(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.cards.all })
+      queryClient.invalidateQueries({ queryKey: queryKeys.decks.all })
+    },
+  })
+}
+
+export function useReviewCard() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    // Optimistic caching handled at page level, invalidate in background
+    mutationFn: ({ id, difficulty }: { id: number; difficulty: 'easy' | 'medium' | 'hard' }) => 
+      cardService.reviewCard(id, difficulty),
+  })
+}

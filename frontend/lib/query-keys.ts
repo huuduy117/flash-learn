@@ -1,0 +1,14 @@
+export const queryKeys = {
+  decks: {
+    all: ['decks'] as const,
+    list: () => [...queryKeys.decks.all, 'list'] as const,
+    detail: (id: string | number) => [...queryKeys.decks.all, 'detail', String(id)] as const,
+  },
+  cards: {
+    all: ['cards'] as const,
+    byDeck: (deckId: string | number) => [...queryKeys.cards.all, 'deck', String(deckId)] as const,
+  },
+  stats: {
+    all: ['stats'] as const,
+  },
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import React, { memo } from "react";
 import Link from "next/link";
 import { MoreVertical } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -19,12 +20,14 @@ interface DeckCardProps {
   onDelete?: (deck: Deck) => void;
 }
 
-export function DeckCard({ deck, onEdit, onDelete }: DeckCardProps) {
+const dateFormatter = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+});
+
+export const DeckCard = memo(function DeckCard({ deck, onEdit, onDelete }: DeckCardProps) {
   const formattedDate = deck.lastStudied
-    ? new Intl.DateTimeFormat("en-US", {
-        month: "short",
-        day: "numeric",
-      }).format(deck.lastStudied)
+    ? dateFormatter.format(deck.lastStudied)
     : "Not studied yet";
 
   return (
@@ -86,4 +89,4 @@ export function DeckCard({ deck, onEdit, onDelete }: DeckCardProps) {
       </div>
     </Card>
   );
-}
+});

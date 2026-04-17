@@ -1,5 +1,6 @@
 'use client'
 
+import React, { memo } from 'react'
 import { Pencil, Trash2 } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -12,12 +13,13 @@ interface FlashcardItemProps {
   onDelete?: (card: Flashcard) => void
 }
 
-export function FlashcardItem({ card, onEdit, onDelete }: FlashcardItemProps) {
-  const difficultyColors = {
-    easy: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
-    medium: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400',
-    hard: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
-  }
+const difficultyColors = {
+  easy: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
+  medium: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400',
+  hard: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
+}
+
+export const FlashcardItem = memo(function FlashcardItem({ card, onEdit, onDelete }: FlashcardItemProps) {
 
   return (
     <Card className="group p-4 transition-shadow hover:shadow-md">
@@ -65,4 +67,4 @@ export function FlashcardItem({ card, onEdit, onDelete }: FlashcardItemProps) {
       </div>
     </Card>
   )
-}
+})

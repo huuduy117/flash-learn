@@ -9,51 +9,26 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { useAuth } from '@/context/auth-context'
-import { deckService } from '@/services/deck.service'
-import { sessionService, StudyStats } from '@/services/session.service'
+import { useDecks } from '@/hooks/use-decks'
+import { useStudyStats } from '@/hooks/use-study-stats'
 import { Deck } from '@/lib/types'
 
 export default function StudyPage() {
   const router = useRouter()
   const { isAuthenticated, isInitializing } = useAuth()
-  const [decks, setDecks] = useState<Deck[]>([])
-  const [stats, setStats] = useState<StudyStats>({
-    streak: 0,
-    totalCards: 0,
-    studiedToday: 0,
-    studyDates: [],
-    lastStudyDate: null,
-  })
-  const [loading, setLoading] = useState(true)
+  
+  const { data: rawDecks = [], isLoading: isDecksLoading } = useDecks()
+  const { data: stats, isLoading: isStatsLoading } = useStudyStats()
+
+  const loading = isInitializing || isDecksLoading || isStatsLoading
 
   useEffect(() => {
     if (!isInitializing && !isAuthenticated) {
       router.push('/login')
-      return
     }
-
-    if (isInitializing) {
-      return
-    }
-
-    const loadData = async () => {
-      try {
-        const [allDecks, fetchedStats] = await Promise.all([
-          deckService.getDecks(),
-          sessionService.getStats(),
-        ])
-        setDecks(allDecks.filter((deck) => (deck.cardCount || 0) > 0))
-        setStats(fetchedStats)
-      } catch (error) {
-        console.error('Failed to load study data:', error)
-        setDecks([])
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    loadData()
   }, [isAuthenticated, isInitializing, router])
+
+  const decks = useMemo(() => rawDecks.filter((deck) => (deck.cardCount || 0) > 0), [rawDecks])
 
   const totalCards = useMemo(
     () => decks.reduce((sum, deck) => sum + (deck.cardCount || 0), 0),
@@ -105,7 +80,7 @@ export default function StudyPage() {
                     <Play className="h-5 w-5 text-green-500" />
                   </div>
                   <div>
-                    <p className="text-2xl font-bold">{stats.studiedToday}</p>
+                    <p className="text-2xl font-bold">{stats?.studiedToday ?? 0}</p>
                     <p className="text-sm text-muted-foreground">Studied today</p>
                   </div>
                 </div>
@@ -119,7 +94,7 @@ export default function StudyPage() {
                     <Flame className="h-5 w-5 text-orange-500" />
                   </div>
                   <div>
-                    <p className="text-2xl font-bold">{stats.streak}</p>
+                    <p className="text-2xl font-bold">{stats?.streak ?? 0}</p>
                     <p className="text-sm text-muted-foreground">Day streak</p>
                   </div>
                 </div>

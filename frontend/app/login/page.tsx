@@ -32,7 +32,6 @@ export default function LoginPage() {
   useEffect(() => {
     if (!isInitializing && isAuthenticated) {
       router.replace("/");
-      router.refresh();
     }
   }, [isAuthenticated, isInitializing, router]);
 
@@ -47,9 +46,7 @@ export default function LoginPage() {
         title: "Success",
         description: "Signed in successfully",
       });
-      await Promise.resolve();
       router.replace("/");
-      router.refresh();
     } catch (error: any) {
       toast({
         title: "Error",

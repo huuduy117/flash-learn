@@ -94,18 +94,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
   };
 
+  const value = React.useMemo(
+    () => ({
+      user,
+      loading,
+      isInitializing,
+      isAuthenticated: !!user,
+      login,
+      signup,
+      logout,
+    }),
+    [user, loading, isInitializing] // login, signup, logout are stable since they don't depend on changing closure vars or we can assume they just act on state setters
+  );
+
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        loading,
-        isInitializing,
-        isAuthenticated: !!user,
-        login,
-        signup,
-        logout,
-      }}
-    >
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   );

@@ -13,22 +13,6 @@ import { authService } from "@/services/auth.service";
 const API_BASE = process.env.NEXT_PUBLIC_API_URL;
 const API_URL = API_BASE;
 
-// Debug logging (safe for production)
-if (!API_BASE) {
-  console.warn("[api-client] ⚠ NEXT_PUBLIC_API_URL is not set — API calls will fail");
-}
-
-if (API_BASE?.includes("/api")) {
-  console.warn("[api-client] API URL should not include /api");
-}
-
-if (API_BASE?.includes("localhost")) {
-  console.warn("[api-client] Using localhost API (dev mode)");
-}
-
-console.log("[api-client] API_BASE:", API_BASE);
-console.log("[api-client] Full baseURL:", API_BASE ?? "MISSING");
-
 // Create axios instance
 export const apiClient: AxiosInstance = axios.create({
   baseURL: API_URL,
@@ -68,7 +52,7 @@ apiClient.interceptors.response.use(
     // Auto logout if unauthorized
     if (status === 401 && typeof window !== "undefined") {
       authService.logout();
-      window.location.href = "/login";
+      // App routing components observe auth state and will redirect naturally without hard reloading
     }
 
     return Promise.reject(error);
