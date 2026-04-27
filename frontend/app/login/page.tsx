@@ -42,11 +42,7 @@ export default function LoginPage() {
     setIsLoading(true);
     try {
       await login(email, password);
-      toast({
-        title: "Success",
-        description: "Signed in successfully",
-      });
-      router.replace("/");
+      // Redirect is handled by the useEffect that watches isAuthenticated
     } catch (error: any) {
       toast({
         title: "Error",
