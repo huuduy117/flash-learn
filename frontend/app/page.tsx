@@ -170,7 +170,7 @@ export default function DashboardPage() {
                     id: user.id ? String(user.id) : "0",
                     name: user.name,
                     email: user.email,
-                    avatar: "/placeholder.svg?height=80&width=80",
+                    avatar: user.avatar ?? undefined,
                     role: "Member",
                     streak: stats?.streak ?? 0,
                     totalCards: stats?.totalCards ?? 0,
