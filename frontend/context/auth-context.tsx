@@ -7,6 +7,7 @@ export interface User {
   id: number;
   name: string;
   email: string;
+  avatar?: string | null;
 }
 
 interface AuthContextType {
@@ -17,6 +18,7 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<void>;
   signup: (name: string, email: string, password: string) => Promise<void>;
   logout: () => void;
+  updateUser: (partial: Partial<User>) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -94,6 +96,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
   };
 
+  const updateUser = (partial: Partial<User>) => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, ...partial };
+      authService.setUser(next);
+      return next;
+    });
+  };
+
   const value = React.useMemo(
     () => ({
       user,
@@ -103,8 +114,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       login,
       signup,
       logout,
+      updateUser,
     }),
-    [user, loading, isInitializing] // login, signup, logout are stable since they don't depend on changing closure vars or we can assume they just act on state setters
+    [user, loading, isInitializing] // login, signup, logout, updateUser are stable since they don't depend on changing closure vars or we can assume they just act on state setters
   );
 
   return (

@@ -37,12 +37,38 @@ export const getUserByEmail = async (email: string) => {
 export const getUserById = async (id: number) => {
   try {
     const { rows } = await db.query(
-      "SELECT id, name, email, streak, last_study_date, created_at FROM users WHERE id = $1",
+      "SELECT id, name, email, avatar, streak, last_study_date, created_at FROM users WHERE id = $1",
       [id],
     );
     return rows[0] ?? null;
   } catch (error) {
     console.error("Error fetching user by id:", error);
+    throw new Error("Database query failed");
+  }
+};
+
+export const updateUserProfile = async (id: number, name: string) => {
+  try {
+    const { rows } = await db.query(
+      "UPDATE users SET name = $1 WHERE id = $2 RETURNING id, name, email, avatar, streak",
+      [name, id],
+    );
+    return rows[0] ?? null;
+  } catch (error) {
+    console.error("Error updating user profile:", error);
+    throw new Error("Database query failed");
+  }
+};
+
+export const updateUserAvatar = async (id: number, avatarUrl: string) => {
+  try {
+    const { rows } = await db.query(
+      "UPDATE users SET avatar = $1 WHERE id = $2 RETURNING id, name, email, avatar, streak",
+      [avatarUrl, id],
+    );
+    return rows[0] ?? null;
+  } catch (error) {
+    console.error("Error updating user avatar:", error);
     throw new Error("Database query failed");
   }
 };

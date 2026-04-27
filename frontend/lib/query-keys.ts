@@ -11,4 +11,8 @@ export const queryKeys = {
   stats: {
     all: ['stats'] as const,
   },
+  user: {
+    all: ['user'] as const,
+    me: () => [...queryKeys.user.all, 'me'] as const,
+  },
 }

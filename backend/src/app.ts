@@ -9,6 +9,7 @@ import deckRoutes from "../routes/deck.routes";
 import cardRoutes from "../routes/card.routes";
 import aiRoutes from "../routes/ai.routes";
 import sessionRoutes from "../routes/session.routes";
+import userRoutes from "../routes/user.routes";
 import { testConnection } from "../db/index";
 
 const app = express();
@@ -18,6 +19,7 @@ app.use(express.json());
 
 // Routes
 app.use("/api/auth", authRoutes);
+app.use("/api/users", userRoutes);
 app.use("/api/decks", deckRoutes);
 app.use("/api/cards", cardRoutes);
 app.use("/api/ai", aiRoutes);
