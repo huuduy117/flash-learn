@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/auth-context";
 import { useDecks, useDeleteDeck } from "@/hooks/use-decks";
 import { useStudyStats } from "@/hooks/use-study-stats";
+import { useUserProfile } from "@/hooks/use-user";
 import { Deck, StreakDay } from "@/lib/types";
 
 // A pool of learning quotes — rotated by day so it changes daily
@@ -64,6 +65,7 @@ export default function DashboardPage() {
   
   const { data: decks = [], isLoading: isDecksLoading } = useDecks();
   const { data: stats, isLoading: isStatsLoading } = useStudyStats();
+  const { data: profile } = useUserProfile();
   const deleteDeckMutation = useDeleteDeck();
   
   const loading = isInitializing || isDecksLoading || isStatsLoading;
@@ -170,7 +172,7 @@ export default function DashboardPage() {
                     id: user.id ? String(user.id) : "0",
                     name: user.name,
                     email: user.email,
-                    avatar: user.avatar ?? undefined,
+                    avatar: profile?.avatar ?? user.avatar ?? undefined,
                     role: "Member",
                     streak: stats?.streak ?? 0,
                     totalCards: stats?.totalCards ?? 0,
