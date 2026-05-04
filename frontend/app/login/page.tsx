@@ -18,6 +18,7 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
+import { DemoAccountCard } from "@/components/demo-account-card";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -28,6 +29,11 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+
+  const handleAutoFill = (fillEmail: string, fillPass: string) => {
+    setEmail(fillEmail);
+    setPassword(fillPass);
+  };
 
   useEffect(() => {
     if (!isInitializing && isAuthenticated) {
@@ -167,6 +173,7 @@ export default function LoginPage() {
           </CardContent>
         </Card>
       </div>
+      <DemoAccountCard onFill={handleAutoFill} />
     </div>
   );
 }

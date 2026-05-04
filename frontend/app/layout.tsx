@@ -11,7 +11,7 @@ const _geist = Geist({ subsets: ["latin"] });
 const _geistMono = Geist_Mono({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "FlashLearn - Smart Flashcard Learning App",
+  title: "thisIsDemoWebsite",
   description:
     "Create, study, and master flashcards with AI-powered spaced repetition",
   generator: "v0.app",
