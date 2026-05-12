@@ -145,9 +145,12 @@ export const createCard = async (
   back: string,
   difficulty: string = "medium",
 ) => {
+  const nextReview = new Date();
+  nextReview.setDate(nextReview.getDate() + 1); // Initial review in 1 day
+
   const { rows } = await db.query(
-    "INSERT INTO cards (deck_id, front, back, difficulty) VALUES ($1, $2, $3, $4) RETURNING id",
-    [deckId, front, back, difficulty],
+    "INSERT INTO cards (deck_id, front, back, difficulty, ease_factor, next_review) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
+    [deckId, front, back, difficulty, 2.5, nextReview],
   );
   return { insertId: rows[0].id, ...rows[0] };
 };
@@ -155,6 +158,14 @@ export const createCard = async (
 export const getCardsByDeckId = async (deckId: number) => {
   const { rows } = await db.query(
     "SELECT * FROM cards WHERE deck_id = $1 ORDER BY id DESC",
+    [deckId],
+  );
+  return rows || [];
+};
+
+export const getDueCardsByDeckId = async (deckId: number) => {
+  const { rows } = await db.query(
+    "SELECT * FROM cards WHERE deck_id = $1 AND (next_review IS NULL OR next_review <= CURRENT_TIMESTAMP) ORDER BY next_review ASC NULLS FIRST",
     [deckId],
   );
   return rows || [];
@@ -184,10 +195,66 @@ export const deleteCard = async (id: number) => {
 };
 
 export const updateCardReview = async (cardId: number, difficulty: string) => {
-  const { rowCount } = await db.query(
-    `UPDATE cards SET difficulty = $1, repetitions = repetitions + 1 WHERE id = $2`,
-    [difficulty, cardId],
+  // Get current card data
+  const {
+    rows: [card],
+  } = await db.query(
+    "SELECT repetitions, ease_factor FROM cards WHERE id = $1",
+    [cardId],
   );
+
+  if (!card) {
+    throw new Error("Card not found");
+  }
+
+  // Map difficulty to SM-2 quality (0-5)
+  const qualityMap: { [key: string]: number } = {
+    hard: 1,
+    medium: 3,
+    easy: 5,
+  };
+  const quality = qualityMap[difficulty] || 3;
+
+  // Calculate new ease factor: EF' = EF + (0.1 - (5-q)*(0.08+(5-q)*0.02))
+  let newEaseFactor =
+    card.ease_factor + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02));
+  newEaseFactor = Math.max(1.3, newEaseFactor); // Minimum EF is 1.3
+
+  // Calculate new repetitions
+  const newRepetitions = card.repetitions + 1;
+
+  // Calculate interval (in days)
+  let interval: number;
+  if (newRepetitions === 1) {
+    interval = 1;
+  } else if (newRepetitions === 2) {
+    interval = 6;
+  } else {
+    // For repetitions > 2, we need previous interval
+    // Since we don't store it, approximate based on current repetitions
+    // This is a simplification; in full SM-2, you'd store previous interval
+    const prevInterval =
+      newRepetitions === 3
+        ? 6
+        : 6 * Math.pow(card.ease_factor, newRepetitions - 3);
+    interval = prevInterval * newEaseFactor;
+  }
+
+  // Calculate next review date
+  const nextReview = new Date();
+  nextReview.setDate(nextReview.getDate() + Math.round(interval));
+
+  // Update card
+  const { rowCount } = await db.query(
+    `UPDATE cards SET
+       difficulty = $1,
+       repetitions = $2,
+       ease_factor = $3,
+       next_review = $4
+     WHERE id = $5`,
+    [difficulty, newRepetitions, newEaseFactor, nextReview, cardId],
+  );
+
   return rowCount;
 };
 

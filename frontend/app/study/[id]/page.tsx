@@ -18,7 +18,7 @@ import {
 import { sessionService } from "@/services/session.service";
 import { useAuth } from "@/context/auth-context";
 import { useDeck } from "@/hooks/use-deck";
-import { useDeckCards, useReviewCard } from "@/hooks/use-cards";
+import { useDeckCards, useDueCards, useReviewCard } from "@/hooks/use-cards";
 import type { Flashcard, Deck } from "@/lib/types";
 
 export default function StudyModePage() {
@@ -27,8 +27,12 @@ export default function StudyModePage() {
   const { user, isAuthenticated, isInitializing } = useAuth();
   const deckId = params.id as string;
 
-  const { data: fetchedDeck, isLoading: isDeckLoading } = useDeck(Number(deckId));
-  const { data: fetchedCards = [], isLoading: isCardsLoading } = useDeckCards(Number(deckId));
+  const { data: fetchedDeck, isLoading: isDeckLoading } = useDeck(
+    Number(deckId),
+  );
+  const { data: fetchedCards = [], isLoading: isCardsLoading } = useDueCards(
+    Number(deckId),
+  );
   const reviewMutation = useReviewCard();
 
   const [deck, setDeck] = useState<Deck | null>(null);
@@ -104,7 +108,13 @@ export default function StudyModePage() {
         setCardKey((k) => k + 1);
       }
     },
-    [currentIndex, cards.length, correctCount, initialCards.length, saveSession],
+    [
+      currentIndex,
+      cards.length,
+      correctCount,
+      initialCards.length,
+      saveSession,
+    ],
   );
 
   const handleAgain = () => {
@@ -120,7 +130,10 @@ export default function StudyModePage() {
 
   const handleGood = () => {
     if (currentCard?.id) {
-      reviewMutation.mutate({ id: Number(currentCard.id), difficulty: "medium" });
+      reviewMutation.mutate({
+        id: Number(currentCard.id),
+        difficulty: "medium",
+      });
     }
     handleNext(true);
   };

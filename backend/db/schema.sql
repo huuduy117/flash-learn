@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS cards (
   back TEXT NOT NULL,
   difficulty TEXT CHECK(difficulty IN ('easy', 'medium', 'hard')) DEFAULT 'medium',
   repetitions INT NOT NULL DEFAULT 0,
+  ease_factor DECIMAL(3,2) NOT NULL DEFAULT 2.5,
   next_review TIMESTAMP NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,

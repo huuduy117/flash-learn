@@ -3,6 +3,7 @@ import { AuthRequest } from "../middleware/auth";
 import {
   createCard,
   getCardsByDeckId,
+  getDueCardsByDeckId,
   getCardById,
   updateCard,
   deleteCard,
@@ -37,6 +38,9 @@ export const createCardController = async (req: AuthRequest, res: Response) => {
     );
     const cardId = (result as any).insertId;
 
+    // Get the created card to return full data
+    const createdCard = await getCardById(cardId);
+
     return res.status(201).json({
       message: "Card created successfully",
       card: {
@@ -46,6 +50,8 @@ export const createCardController = async (req: AuthRequest, res: Response) => {
         back,
         difficulty: difficulty || "medium",
         repetitions: 0,
+        easeFactor: 2.5,
+        nextReview: createdCard?.next_review,
       },
     });
   } catch (error) {
@@ -89,6 +95,8 @@ export const getCards = async (req: AuthRequest, res: Response) => {
       back: c.back,
       difficulty: mapDifficulty(c.difficulty),
       repetitions: c.repetitions ?? 0,
+      easeFactor: parseFloat(c.ease_factor) ?? 2.5,
+      nextReview: c.next_review ? new Date(c.next_review) : null,
       createdAt: new Date(c.created_at || Date.now()),
     }));
 
@@ -99,6 +107,56 @@ export const getCards = async (req: AuthRequest, res: Response) => {
   } catch (error) {
     console.error("Get cards error:", error);
     return res.status(500).json({ message: "Failed to get cards", error });
+  }
+};
+
+export const getDueCards = async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.userId;
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+
+    const deckId = req.params.deckId as string;
+
+    // Verify deck ownership
+    const deck = await getDeckById(parseInt(deckId));
+    if (!deck || deck.user_id !== userId) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    const cards = await getDueCardsByDeckId(parseInt(deckId));
+
+    const mapDifficulty = (difficulty: any): "easy" | "medium" | "hard" => {
+      if (
+        difficulty === "easy" ||
+        difficulty === "medium" ||
+        difficulty === "hard"
+      )
+        return difficulty;
+      return "medium";
+    };
+
+    // Map DB card columns to frontend Flashcard shape.
+    const mappedCards = (cards as any[]).map((c) => ({
+      id: String(c.id),
+      deckId: String(c.deck_id),
+      front: c.front,
+      back: c.back,
+      difficulty: mapDifficulty(c.difficulty),
+      repetitions: c.repetitions ?? 0,
+      easeFactor: parseFloat(c.ease_factor) ?? 2.5,
+      nextReview: c.next_review ? new Date(c.next_review) : null,
+      createdAt: new Date(c.created_at || Date.now()),
+    }));
+
+    return res.json({
+      message: "Due cards retrieved successfully",
+      cards: mappedCards,
+    });
+  } catch (error) {
+    console.error("Get due cards error:", error);
+    return res.status(500).json({ message: "Failed to get due cards", error });
   }
 };
 
@@ -136,6 +194,10 @@ export const getCard = async (req: AuthRequest, res: Response) => {
             ? (card as any).difficulty
             : "medium",
         repetitions: (card as any).repetitions ?? 0,
+        easeFactor: parseFloat((card as any).ease_factor) ?? 2.5,
+        nextReview: (card as any).next_review
+          ? new Date((card as any).next_review)
+          : null,
         createdAt: new Date((card as any).created_at || Date.now()),
       },
     });
@@ -190,6 +252,10 @@ export const updateCardController = async (req: AuthRequest, res: Response) => {
             ? (updatedCard as any).difficulty
             : "medium",
         repetitions: (updatedCard as any).repetitions ?? 0,
+        easeFactor: parseFloat((updatedCard as any).ease_factor) ?? 2.5,
+        nextReview: (updatedCard as any).next_review
+          ? new Date((updatedCard as any).next_review)
+          : null,
         createdAt: new Date((updatedCard as any).created_at || Date.now()),
       },
     });

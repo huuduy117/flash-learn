@@ -41,6 +41,18 @@ export const cardService = {
     }
   },
 
+  async getDueCards(deckId: number) {
+    try {
+      const response = await apiClient.get<{
+        message: string;
+        cards: Flashcard[];
+      }>(`/api/cards/deck/${deckId}/due`);
+      return response.data.cards;
+    } catch (error) {
+      throw new Error(getErrorMessage(error));
+    }
+  },
+
   async getCard(id: number) {
     try {
       const response = await apiClient.get(`/api/cards/${id}`);
