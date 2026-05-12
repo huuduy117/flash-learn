@@ -1,6 +1,6 @@
 import { Response as ExpressResponse } from "express";
 import { AuthRequest } from "../middleware/auth";
-import { getDeckById, createCard } from "../db/queries";
+import { getDeckById, createCard, getCardById } from "../db/queries";
 
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
 
@@ -11,14 +11,18 @@ export type Flashcard = {
 
 // Danh sách các model Free chất lượng nhất hiện nay trên OpenRouter
 const FREE_MODELS = [
-  "google/gemini-2.0-flash-001",           // Ổn định nhất
-  "google/gemini-2.0-pro-exp-02-05:free",  // Rất thông minh
+  "google/gemini-2.0-flash-001", // Ổn định nhất
+  "google/gemini-2.0-pro-exp-02-05:free", // Rất thông minh
   "mistralai/mistral-small-24b-instruct-2501:free", // Mới và nhanh
   "qwen/qwen-2.5-72b-instruct:free",
   "deepseek/deepseek-chat",
 ] as const;
 
-const fetchWithTimeout = async (url: string, init: RequestInit, timeoutMs = 20000) => {
+const fetchWithTimeout = async (
+  url: string,
+  init: RequestInit,
+  timeoutMs = 20000,
+) => {
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -40,10 +44,16 @@ const parseAIResponse = (text: string): Flashcard[] => {
 
     if (!Array.isArray(parsed)) throw new Error("Not an array");
 
-    return parsed.map((item: any) => ({
-      question: String(item.question || item.front || "").trim().slice(0, 500),
-      answer: String(item.answer || item.back || "").trim().slice(0, 2000),
-    })).filter(card => card.question && card.answer);
+    return parsed
+      .map((item: any) => ({
+        question: String(item.question || item.front || "")
+          .trim()
+          .slice(0, 500),
+        answer: String(item.answer || item.back || "")
+          .trim()
+          .slice(0, 2000),
+      }))
+      .filter((card) => card.question && card.answer);
   } catch (e) {
     throw new Error("Failed to parse AI JSON response");
   }
@@ -53,7 +63,10 @@ const parseAIResponse = (text: string): Flashcard[] => {
  * Hàm gọi OpenRouter với cơ chế thử lại trên nhiều model khác nhau.
  * FIX: prompt rõ ràng hơn, max_tokens theo count, slice kết quả về đúng số lượng.
  */
-const generateWithOpenRouter = async (topic: string, count: number): Promise<Flashcard[]> => {
+const generateWithOpenRouter = async (
+  topic: string,
+  count: number,
+): Promise<Flashcard[]> => {
   if (!OPENROUTER_API_KEY) throw new Error("OPENROUTER_API_KEY missing");
 
   // Prompt mạnh hơn: nêu EXACTLY nhiều lần, cấm sai số
@@ -74,33 +87,46 @@ const generateWithOpenRouter = async (topic: string, count: number): Promise<Fla
 
   for (const model of FREE_MODELS) {
     try {
-      console.info(`[AI] Trying model: ${model} | count=${count} | maxTokens=${maxTokens}`);
-      const response = await fetchWithTimeout("https://openrouter.ai/api/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${OPENROUTER_API_KEY}`,
-          "Content-Type": "application/json",
-          "HTTP-Referer": "http://localhost:3000",
-          "X-Title": "Flashcard Generator",
+      console.info(
+        `[AI] Trying model: ${model} | count=${count} | maxTokens=${maxTokens}`,
+      );
+      const response = await fetchWithTimeout(
+        "https://openrouter.ai/api/v1/chat/completions",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${OPENROUTER_API_KEY}`,
+            "Content-Type": "application/json",
+            "HTTP-Referer": "http://localhost:3000",
+            "X-Title": "Flashcard Generator",
+          },
+          body: JSON.stringify({
+            model,
+            messages: [{ role: "user", content: prompt }],
+            temperature: 0.5, // Thấp hơn = output cấu trúc hơn
+            max_tokens: maxTokens,
+          }),
         },
-        body: JSON.stringify({
-          model,
-          messages: [{ role: "user", content: prompt }],
-          temperature: 0.5,   // Thấp hơn = output cấu trúc hơn
-          max_tokens: maxTokens,
-        }),
-      });
+      );
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        console.warn(`[AI] ${model} failed:`, (errorData as any).error?.message || response.statusText);
+        console.warn(
+          `[AI] ${model} failed:`,
+          (errorData as any).error?.message || response.statusText,
+        );
         continue;
       }
 
       const data = await response.json();
       const err = data as any;
-      if (err?.error?.code === "insufficient_quota" || err?.error?.type === "insufficient_quota") {
-        console.log("[AI Controller] OpenAI quota exceeded. Disabling OpenAI for this session.");
+      if (
+        err?.error?.code === "insufficient_quota" ||
+        err?.error?.type === "insufficient_quota"
+      ) {
+        console.log(
+          "[AI Controller] OpenAI quota exceeded. Disabling OpenAI for this session.",
+        );
         continue;
       }
 
@@ -111,7 +137,9 @@ const generateWithOpenRouter = async (topic: string, count: number): Promise<Fla
       }
 
       const cards = parseAIResponse(content);
-      console.info(`[AI] ${model} parsed ${cards.length} cards (requested ${count})`);
+      console.info(
+        `[AI] ${model} parsed ${cards.length} cards (requested ${count})`,
+      );
 
       // Enforce exact count: cắt nếu AI trả về quá nhiều
       const finalCards = cards.slice(0, count);
@@ -135,7 +163,10 @@ export const generateCards = async (req: AuthRequest, res: ExpressResponse) => {
     const { deckId, topic, count } = req.body;
 
     if (!userId) return res.status(401).json({ message: "Unauthorized" });
-    if (!deckId || !topic) return res.status(400).json({ message: "Missing fields: deckId and topic are required" });
+    if (!deckId || !topic)
+      return res
+        .status(400)
+        .json({ message: "Missing fields: deckId and topic are required" });
 
     // Parse count: ưu tiên body.count, fallback tìm số trong topic, fallback 5
     let finalCount = parseInt(count);
@@ -145,32 +176,57 @@ export const generateCards = async (req: AuthRequest, res: ExpressResponse) => {
     }
     // Clamp: tối thiểu 1, tối đa 15
     const cardCount = Math.min(Math.max(finalCount, 1), 15);
-    console.info(`[AI] Generating ${cardCount} cards for topic: "${topic}" (deck ${deckId})`);
+    console.info(
+      `[AI] Generating ${cardCount} cards for topic: "${topic}" (deck ${deckId})`,
+    );
 
     const deck = await getDeckById(parseInt(deckId));
     if (!deck || deck.user_id !== userId) {
       return res.status(403).json({ message: "Forbidden" });
     }
 
-    const generatedCards = await generateWithOpenRouter(topic.trim(), cardCount);
+    const generatedCards = await generateWithOpenRouter(
+      topic.trim(),
+      cardCount,
+    );
 
     // Lưu vào DB và giữ lại nội dung để trả về frontend
     const results = await Promise.allSettled(
       generatedCards.map(async (card) => {
-        const result = await createCard(parseInt(deckId), card.question, card.answer, "medium");
+        const result = await createCard(
+          parseInt(deckId),
+          card.question,
+          card.answer,
+          "medium",
+        );
+        const cardId = (result as any).insertId;
+        // Fetch the full card data including ease_factor and next_review
+        const fullCard = await getCardById(cardId);
         return {
-          id: (result as any).insertId,
+          id: String(cardId),
+          deckId: String(parseInt(deckId)),
           front: card.question,
           back: card.answer,
+          difficulty: "medium",
+          repetitions: 0,
+          easeFactor: fullCard?.ease_factor
+            ? parseFloat(String(fullCard.ease_factor))
+            : 2.5,
+          nextReview: fullCard?.next_review
+            ? new Date(fullCard.next_review)
+            : null,
+          createdAt: new Date(),
         };
-      })
+      }),
     );
 
     const savedCards = results
       .filter((r): r is PromiseFulfilledResult<any> => r.status === "fulfilled")
-      .map(r => r.value);
+      .map((r) => r.value);
 
-    console.info(`[AI] Saved ${savedCards.length}/${cardCount} requested cards to DB`);
+    console.info(
+      `[AI] Saved ${savedCards.length}/${cardCount} requested cards to DB`,
+    );
 
     return res.status(201).json({
       message: `Successfully generated ${savedCards.length} cards`,
@@ -178,7 +234,6 @@ export const generateCards = async (req: AuthRequest, res: ExpressResponse) => {
       generatedCount: savedCards.length,
       cards: savedCards,
     });
-
   } catch (error: any) {
     console.error("Generate cards error:", error);
     return res.status(500).json({

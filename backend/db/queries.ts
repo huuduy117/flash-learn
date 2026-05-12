@@ -207,6 +207,9 @@ export const updateCardReview = async (cardId: number, difficulty: string) => {
     throw new Error("Card not found");
   }
 
+  const currentRepetitions = Number(card.repetitions) || 0;
+  const currentEaseFactor = Number(card.ease_factor) || 2.5;
+
   // Map difficulty to SM-2 quality (0-5)
   const qualityMap: { [key: string]: number } = {
     hard: 1,
@@ -217,11 +220,14 @@ export const updateCardReview = async (cardId: number, difficulty: string) => {
 
   // Calculate new ease factor: EF' = EF + (0.1 - (5-q)*(0.08+(5-q)*0.02))
   let newEaseFactor =
-    card.ease_factor + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02));
+    currentEaseFactor + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02));
+  if (Number.isNaN(newEaseFactor)) {
+    newEaseFactor = 2.5;
+  }
   newEaseFactor = Math.max(1.3, newEaseFactor); // Minimum EF is 1.3
 
   // Calculate new repetitions
-  const newRepetitions = card.repetitions + 1;
+  const newRepetitions = currentRepetitions + 1;
 
   // Calculate interval (in days)
   let interval: number;
@@ -236,8 +242,13 @@ export const updateCardReview = async (cardId: number, difficulty: string) => {
     const prevInterval =
       newRepetitions === 3
         ? 6
-        : 6 * Math.pow(card.ease_factor, newRepetitions - 3);
+        : 6 * Math.pow(currentEaseFactor, newRepetitions - 3);
     interval = prevInterval * newEaseFactor;
+  }
+
+  // Guard against invalid interval calculation
+  if (!Number.isFinite(interval) || interval <= 0) {
+    interval = 1;
   }
 
   // Calculate next review date
