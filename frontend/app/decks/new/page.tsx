@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { deckService } from '@/services/deck.service'
+import { useCreateDeck } from '@/hooks/use-decks'
 import { useAuth } from '@/context/auth-context'
 import { useToast } from '@/hooks/use-toast'
 
@@ -18,10 +18,11 @@ export default function NewDeckPage() {
   const router = useRouter()
   const { isAuthenticated, isInitializing } = useAuth()
   const { toast } = useToast()
+  const createDeckMutation = useCreateDeck()
   const [name, setName] = useState('')
   const [topic, setTopic] = useState('')
   const [description, setDescription] = useState('')
-  const [isLoading, setIsLoading] = useState(false)
+  const isLoading = createDeckMutation.isPending
 
   useEffect(() => {
     if (!isInitializing && !isAuthenticated) {
@@ -32,10 +33,9 @@ export default function NewDeckPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!name.trim() || !topic.trim()) return
-    
-    setIsLoading(true)
+
     try {
-      await deckService.createDeck({ name, topic, description })
+      await createDeckMutation.mutateAsync({ name, topic, description })
       toast({
         title: 'Success',
         description: 'Deck created successfully',
@@ -47,8 +47,6 @@ export default function NewDeckPage() {
         description: error.response?.data?.message || 'Failed to create deck',
         variant: 'destructive',
       })
-    } finally {
-      setIsLoading(false)
     }
   }
 

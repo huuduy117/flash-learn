@@ -10,11 +10,15 @@ export interface GenerateCardsResponse {
   message: string;
   code: string;
   cards: Array<{
-    id: number;
-    deckId: number;
+    id: string;
+    deckId: string;
     front: string;
     back: string;
     difficulty: string;
+    repetitions: number;
+    easeFactor: number;
+    nextReview: string | null;
+    createdAt: string;
   }>;
   generatedCount: number;
   requestedCount: number;

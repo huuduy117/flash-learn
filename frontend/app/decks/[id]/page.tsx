@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { ArrowLeft, Play, Sparkles } from 'lucide-react'
@@ -17,12 +18,14 @@ import { useAuth } from '@/context/auth-context'
 import { useToast } from '@/hooks/use-toast'
 import { useDeck } from '@/hooks/use-deck'
 import { useDeckCards, useCreateCard, useUpdateCard, useDeleteCard } from '@/hooks/use-cards'
+import { queryKeys } from '@/lib/query-keys'
 import { aiService } from '@/services/ai.service'
 import type { Flashcard, Deck } from '@/lib/types'
 
 export default function DeckDetailPage() {
   const params = useParams()
   const router = useRouter()
+  const queryClient = useQueryClient()
   const { toast } = useToast()
   const { isAuthenticated, isInitializing } = useAuth()
   const deckId = parseInt(params.id as string)
@@ -84,15 +87,36 @@ export default function DeckDetailPage() {
   const handleGenerateCards = async (topic: string, count: number) => {
     try {
       const response = await aiService.generateCards({ deckId, topic, count })
-      // Generate using aiService, but save via create mutation one by one or we might need a batch create
-      // For now, aiService.generateCards seems to save them in backend directly? Wait, AI controller:
-      // if it saves them, we just invalidate. Let's assume it saves them because response has ids.
-      // Wait, earlier code manually appended response.cards to state. If backend saved them, we just invalidate.
-      // Actually, I'll let it do manually if I can't be sure! Wait, if I use mutation I can just invalidate. 
-      // I'll emit a window reload or invalidate query directly since we don't have a useGenerateCards hook yet.
-      // Easiest is to reload page or just let cards re-fetch.
+      // Backend saves generated cards directly — refresh this deck's card
+      // list + due queue from the response without reloading the page.
+      if (response.cards?.length) {
+        const mapped: Flashcard[] = response.cards.map((c) => ({
+          id: String(c.id),
+          deckId: String(c.deckId),
+          front: c.front,
+          back: c.back,
+          difficulty: c.difficulty as Flashcard['difficulty'],
+          repetitions: c.repetitions,
+          easeFactor: c.easeFactor,
+          nextReview: c.nextReview ? new Date(c.nextReview) : undefined,
+          createdAt: new Date(c.createdAt),
+        }))
+        queryClient.setQueryData<Flashcard[]>(
+          queryKeys.cards.byDeck(deckId),
+          (old) => [...(old ?? []), ...mapped],
+        )
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.cards.byDeck(deckId),
+        })
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.cards.due(deckId),
+        })
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.decks.detail(deckId),
+        })
+        queryClient.invalidateQueries({ queryKey: queryKeys.decks.list() })
+      }
       setShowAI(false)
-      window.location.reload() // Or create a queryClient instance to invalidate. We'll do window.location.reload for a quick hack or use query client.
       toast({ title: 'Success', description: `Generated ${response.cards.length} cards with AI` })
     } catch (error: any) {
       toast({ title: 'Error', description: error.response?.data?.message || 'Failed to generate cards', variant: 'destructive' })

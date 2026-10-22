@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { authService } from "@/services/auth.service";
 
 export interface User {
@@ -27,6 +28,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(false);
   const [isInitializing, setIsInitializing] = useState(true);
+  const queryClient = useQueryClient();
 
   // Restore authentication on mount (and only on mount)
   useEffect(() => {
@@ -61,6 +63,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setLoading(true);
     try {
       const response = await authService.signin({ email, password });
+      // Drop all cached queries (decks, cards, stats) so data from a
+      // previously signed-in account never leaks into this session.
+      queryClient.clear();
       authService.setToken(response.token);
       authService.setUser(response.user);
       authService.syncTokenCookie();
@@ -84,6 +89,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(response.user);
     } catch (error) {
       authService.logout();
+      queryClient.clear();
       setUser(null);
       throw error;
     } finally {
@@ -93,6 +99,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = () => {
     authService.logout();
+    // Clear all cached data so no decks/cards/stats from this account
+    // are visible after switching to another account.
+    queryClient.clear();
     setUser(null);
   };
 

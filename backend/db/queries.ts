@@ -145,8 +145,9 @@ export const createCard = async (
   back: string,
   difficulty: string = "medium",
 ) => {
+  // Due immediately: cards just created (manually or via AI) must be
+  // studyable right away, not queued for tomorrow.
   const nextReview = new Date();
-  nextReview.setDate(nextReview.getDate() + 1); // Initial review in 1 day
 
   const { rows } = await db.query(
     "INSERT INTO cards (deck_id, front, back, difficulty, ease_factor, next_review) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
@@ -165,7 +166,13 @@ export const getCardsByDeckId = async (deckId: number) => {
 
 export const getDueCardsByDeckId = async (deckId: number) => {
   const { rows } = await db.query(
-    "SELECT * FROM cards WHERE deck_id = $1 AND (next_review IS NULL OR next_review <= CURRENT_TIMESTAMP) ORDER BY next_review ASC NULLS FIRST",
+    // Never-studied cards (repetitions = 0) are always due — this also
+    // covers the milliseconds gap between card creation and the due query,
+    // so brand-new cards are instantly studyable.
+    `SELECT * FROM cards
+     WHERE deck_id = $1
+       AND (repetitions = 0 OR next_review IS NULL OR next_review <= CURRENT_TIMESTAMP)
+     ORDER BY next_review ASC NULLS FIRST`,
     [deckId],
   );
   return rows || [];

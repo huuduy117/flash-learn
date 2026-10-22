@@ -28,15 +28,25 @@ export function useCreateCard() {
       back: string;
       difficulty: "easy" | "medium" | "hard";
     }) => cardService.createCard(data),
-    onSuccess: (_, variables) => {
+    onSuccess: (response, variables) => {
+      // Auto-add the returned card to the list cache — instant UI update,
+      // no waiting for a list refetch.
+      queryClient.setQueryData<Flashcard[]>(
+        queryKeys.cards.byDeck(variables.deckId),
+        (old) => [...(old ?? []), response.card],
+      );
+      // Background refetch to stay in sync with server ordering/data
       queryClient.invalidateQueries({
         queryKey: queryKeys.cards.byDeck(variables.deckId),
       });
-      // Also invalidate deck details because cardCount increased
       queryClient.invalidateQueries({
         queryKey: queryKeys.decks.detail(variables.deckId),
       });
       queryClient.invalidateQueries({ queryKey: queryKeys.decks.list() });
+      // New cards are due immediately → invalidate the due queue too
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.cards.due(variables.deckId),
+      });
     },
   });
 }
@@ -47,8 +57,15 @@ export function useUpdateCard() {
     mutationFn: ({ id, data }: { id: number; data: any }) =>
       cardService.updateCard(id, data),
     onSuccess: (response, variables) => {
-      // Assuming response contains the updated card or we can infer deckId from somewhere
-      // In this app, cards fetch by deckId, we might need to invalidate all cards if we don't know the deckId
+      // Patch every cards cache in place using the server-returned card
+      const updated: Flashcard | undefined = response?.card;
+      if (updated) {
+        queryClient.setQueriesData<Flashcard[]>(
+          { queryKey: queryKeys.cards.all },
+          (old) =>
+            (old ?? []).map((c) => (String(c.id) === String(updated.id) ? updated : c)),
+        );
+      }
       queryClient.invalidateQueries({ queryKey: queryKeys.cards.all });
     },
   });
@@ -58,7 +75,27 @@ export function useDeleteCard() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => cardService.deleteCard(id),
-    onSuccess: () => {
+    onMutate: async (id) => {
+      // Remove from all card caches immediately — snappy delete
+      await queryClient.cancelQueries({ queryKey: queryKeys.cards.all });
+      const snapshots = queryClient.getQueriesData<Flashcard[]>({
+        queryKey: queryKeys.cards.all,
+      });
+      for (const [key, cards] of snapshots) {
+        queryClient.setQueryData<Flashcard[]>(
+          key,
+          (cards ?? []).filter((c) => String(c.id) !== String(id)),
+        );
+      }
+      return { snapshots };
+    },
+    onError: (_err, _id, context) => {
+      // Roll back on failure
+      for (const [key, cards] of context?.snapshots ?? []) {
+        queryClient.setQueryData(key, cards);
+      }
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.cards.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.decks.all });
     },
@@ -68,7 +105,6 @@ export function useDeleteCard() {
 export function useReviewCard() {
   const queryClient = useQueryClient();
   return useMutation({
-    // Optimistic caching handled at page level, invalidate in background
     mutationFn: ({
       id,
       difficulty,
@@ -77,7 +113,7 @@ export function useReviewCard() {
       difficulty: "easy" | "medium" | "hard";
     }) => cardService.reviewCard(id, difficulty),
     onSuccess: () => {
-      // Invalidate all card queries since next_review changed
+      // next_review changed — refresh the due queues in the background
       queryClient.invalidateQueries({ queryKey: queryKeys.cards.all });
     },
   });
