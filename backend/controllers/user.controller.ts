@@ -1,13 +1,26 @@
 import { Response } from "express";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { AuthRequest } from "../middleware/auth";
 import { getUserById, updateUserProfile, updateUserAvatar } from "../db/queries";
 
 // ─── Supabase Storage client (server-side, service role) ─────────────────────
-const supabase = createClient(
-  process.env.SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!,
-);
+// Lazy singleton: creating at module scope would crash the whole server on
+// boot if storage env vars are missing (storage is only needed for uploads).
+let _supabase: SupabaseClient | null = null;
+
+export function getSupabaseClient(): SupabaseClient {
+  if (_supabase) return _supabase;
+
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) {
+    throw new Error(
+      "Supabase storage is not configured: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set",
+    );
+  }
+  _supabase = createClient(url, key);
+  return _supabase;
+}
 
 const AVATAR_BUCKET = "avatars";
 
@@ -91,6 +104,14 @@ export const uploadAvatar = async (req: AuthRequest, res: Response) => {
     const storagePath = `${userId}/avatar_${Date.now()}.${ext}`;
 
     // Upload to Supabase Storage
+    let supabase;
+    try {
+      supabase = getSupabaseClient();
+    } catch (e: any) {
+      console.error("Supabase config error:", e.message);
+      return res.status(500).json({ message: "Avatar upload is not configured" });
+    }
+
     const { error: uploadError } = await supabase.storage
       .from(AVATAR_BUCKET)
       .upload(storagePath, file.buffer, {
