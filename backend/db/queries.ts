@@ -1,4 +1,19 @@
 import { db } from "./index";
+import { logger } from "../logger";
+
+/**
+ * Every query logs the original error and re-throws it unchanged. Wrapping it
+ * in a generic "Database query failed" used to hide pg error codes/details,
+ * which made production incidents (e.g. an unreachable DB host) very hard to
+ * debug.
+ */
+const logAndRethrow = (operation: string, error: unknown): never => {
+  logger.error({ err: error, operation }, "db_query_failed");
+  throw error;
+};
+
+const notFoundError = (message: string) =>
+  Object.assign(new Error(message), { code: "NOT_FOUND" });
 
 // USER QUERIES
 export const createUser = async (
@@ -13,8 +28,7 @@ export const createUser = async (
     );
     return { insertId: rows[0].id, ...rows[0] };
   } catch (error) {
-    console.error("Error creating user:", error);
-    throw new Error("Database query failed");
+    return logAndRethrow("createUser", error);
   }
 };
 
@@ -29,8 +43,7 @@ export const getUserByEmail = async (email: string) => {
     );
     return rows[0] ?? null;
   } catch (error) {
-    console.error("Error fetching user by email:", error);
-    throw new Error("Database query failed");
+    return logAndRethrow("getUserByEmail", error);
   }
 };
 
@@ -42,8 +55,7 @@ export const getUserById = async (id: number) => {
     );
     return rows[0] ?? null;
   } catch (error) {
-    console.error("Error fetching user by id:", error);
-    throw new Error("Database query failed");
+    return logAndRethrow("getUserById", error);
   }
 };
 
@@ -55,8 +67,7 @@ export const updateUserProfile = async (id: number, name: string) => {
     );
     return rows[0] ?? null;
   } catch (error) {
-    console.error("Error updating user profile:", error);
-    throw new Error("Database query failed");
+    return logAndRethrow("updateUserProfile", error);
   }
 };
 
@@ -68,8 +79,7 @@ export const updateUserAvatar = async (id: number, avatarUrl: string) => {
     );
     return rows[0] ?? null;
   } catch (error) {
-    console.error("Error updating user avatar:", error);
-    throw new Error("Database query failed");
+    return logAndRethrow("updateUserAvatar", error);
   }
 };
 
@@ -88,35 +98,42 @@ export const createDeck = async (
     );
     return { insertId: rows[0].id, ...rows[0] };
   } catch (error) {
-    console.error("Error creating deck:", error);
-    throw new Error("Database query failed");
+    return logAndRethrow("createDeck", error);
   }
 };
 
 export const getDecksByUserId = async (userId: number) => {
-  const { rows } = await db.query(
-    `SELECT d.*, COUNT(DISTINCT c.id) as "cardCount", MAX(ss.created_at) as "lastStudied"
-     FROM decks d
-     LEFT JOIN cards c ON d.id = c.deck_id
-     LEFT JOIN study_sessions ss ON d.id = ss.deck_id
-     WHERE d.user_id = $1
-     GROUP BY d.id
-     ORDER BY d.id DESC`,
-    [userId],
-  );
-  return rows || [];
+  try {
+    const { rows } = await db.query(
+      `SELECT d.*, COUNT(DISTINCT c.id) as "cardCount", MAX(ss.created_at) as "lastStudied"
+       FROM decks d
+       LEFT JOIN cards c ON d.id = c.deck_id
+       LEFT JOIN study_sessions ss ON d.id = ss.deck_id
+       WHERE d.user_id = $1
+       GROUP BY d.id
+       ORDER BY d.id DESC`,
+      [userId],
+    );
+    return rows || [];
+  } catch (error) {
+    return logAndRethrow("getDecksByUserId", error);
+  }
 };
 
 export const getDeckById = async (id: number) => {
-  const { rows } = await db.query(
-    `SELECT d.*, COUNT(DISTINCT c.id) as "cardCount", MAX(ss.created_at) as "lastStudied" FROM decks d
-     LEFT JOIN cards c ON d.id = c.deck_id
-     LEFT JOIN study_sessions ss ON d.id = ss.deck_id
-     WHERE d.id = $1
-     GROUP BY d.id`,
-    [id],
-  );
-  return rows[0] ?? null;
+  try {
+    const { rows } = await db.query(
+      `SELECT d.*, COUNT(DISTINCT c.id) as "cardCount", MAX(ss.created_at) as "lastStudied" FROM decks d
+       LEFT JOIN cards c ON d.id = c.deck_id
+       LEFT JOIN study_sessions ss ON d.id = ss.deck_id
+       WHERE d.id = $1
+       GROUP BY d.id`,
+      [id],
+    );
+    return rows[0] ?? null;
+  } catch (error) {
+    return logAndRethrow("getDeckById", error);
+  }
 };
 
 export const updateDeck = async (
@@ -126,16 +143,24 @@ export const updateDeck = async (
   description?: string,
   color?: string,
 ) => {
-  const { rowCount } = await db.query(
-    "UPDATE decks SET name = $1, topic = $2, description = $3, color = $4 WHERE id = $5",
-    [name, topic || null, description || null, color || null, id],
-  );
-  return rowCount;
+  try {
+    const { rowCount } = await db.query(
+      "UPDATE decks SET name = $1, topic = $2, description = $3, color = $4 WHERE id = $5",
+      [name, topic || null, description || null, color || null, id],
+    );
+    return rowCount;
+  } catch (error) {
+    return logAndRethrow("updateDeck", error);
+  }
 };
 
 export const deleteDeck = async (id: number) => {
-  const { rowCount } = await db.query("DELETE FROM decks WHERE id = $1", [id]);
-  return rowCount;
+  try {
+    const { rowCount } = await db.query("DELETE FROM decks WHERE id = $1", [id]);
+    return rowCount;
+  } catch (error) {
+    return logAndRethrow("deleteDeck", error);
+  }
 };
 
 // CARD QUERIES
@@ -145,42 +170,53 @@ export const createCard = async (
   back: string,
   difficulty: string = "medium",
 ) => {
-  // Due immediately: cards just created (manually or via AI) must be
-  // studyable right away, not queued for tomorrow.
-  const nextReview = new Date();
-
-  const { rows } = await db.query(
-    "INSERT INTO cards (deck_id, front, back, difficulty, ease_factor, next_review) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
-    [deckId, front, back, difficulty, 2.5, nextReview],
-  );
-  return { insertId: rows[0].id, ...rows[0] };
+  // New cards are due immediately (next_review = now). Scheduling is done by
+  // the database clock to avoid client/server timezone drift.
+  try {
+    const { rows } = await db.query(
+      `INSERT INTO cards
+         (deck_id, front, back, difficulty, ease_factor, repetitions, interval_days, next_review)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, CURRENT_TIMESTAMP)
+       RETURNING id`,
+      [deckId, front, back, difficulty, 2.5, 0, 0],
+    );
+    return { insertId: rows[0].id, ...rows[0] };
+  } catch (error) {
+    return logAndRethrow("createCard", error);
+  }
 };
 
 export const getCardsByDeckId = async (deckId: number) => {
-  const { rows } = await db.query(
-    "SELECT * FROM cards WHERE deck_id = $1 ORDER BY id DESC",
-    [deckId],
-  );
-  return rows || [];
+  try {
+    const { rows } = await db.query(
+      "SELECT * FROM cards WHERE deck_id = $1 ORDER BY id DESC",
+      [deckId],
+    );
+    return rows || [];
+  } catch (error) {
+    return logAndRethrow("getCardsByDeckId", error);
+  }
 };
 
 export const getDueCardsByDeckId = async (deckId: number) => {
-  const { rows } = await db.query(
-    // Never-studied cards (repetitions = 0) are always due — this also
-    // covers the milliseconds gap between card creation and the due query,
-    // so brand-new cards are instantly studyable.
-    `SELECT * FROM cards
-     WHERE deck_id = $1
-       AND (repetitions = 0 OR next_review IS NULL OR next_review <= CURRENT_TIMESTAMP)
-     ORDER BY next_review ASC NULLS FIRST`,
-    [deckId],
-  );
-  return rows || [];
+  try {
+    const { rows } = await db.query(
+      "SELECT * FROM cards WHERE deck_id = $1 AND (next_review IS NULL OR next_review <= CURRENT_TIMESTAMP) ORDER BY next_review ASC NULLS FIRST",
+      [deckId],
+    );
+    return rows || [];
+  } catch (error) {
+    return logAndRethrow("getDueCardsByDeckId", error);
+  }
 };
 
 export const getCardById = async (id: number) => {
-  const { rows } = await db.query("SELECT * FROM cards WHERE id = $1", [id]);
-  return rows[0] ?? null;
+  try {
+    const { rows } = await db.query("SELECT * FROM cards WHERE id = $1", [id]);
+    return rows[0] ?? null;
+  } catch (error) {
+    return logAndRethrow("getCardById", error);
+  }
 };
 
 export const updateCard = async (
@@ -189,91 +225,140 @@ export const updateCard = async (
   back: string,
   difficulty?: string,
 ) => {
-  const { rowCount } = await db.query(
-    `UPDATE cards SET front = $1, back = $2, difficulty = $3 WHERE id = $4`,
-    [front, back, difficulty || "medium", id],
-  );
-  return rowCount;
+  try {
+    const { rowCount } = await db.query(
+      `UPDATE cards SET front = $1, back = $2, difficulty = $3, updated_at = CURRENT_TIMESTAMP WHERE id = $4`,
+      [front, back, difficulty || "medium", id],
+    );
+    return rowCount;
+  } catch (error) {
+    return logAndRethrow("updateCard", error);
+  }
 };
 
 export const deleteCard = async (id: number) => {
-  const { rowCount } = await db.query("DELETE FROM cards WHERE id = $1", [id]);
-  return rowCount;
+  try {
+    const { rowCount } = await db.query("DELETE FROM cards WHERE id = $1", [id]);
+    return rowCount;
+  } catch (error) {
+    return logAndRethrow("deleteCard", error);
+  }
 };
 
-export const updateCardReview = async (cardId: number, difficulty: string) => {
-  // Get current card data
-  const {
-    rows: [card],
-  } = await db.query(
-    "SELECT repetitions, ease_factor FROM cards WHERE id = $1",
-    [cardId],
-  );
+export interface ReviewResult {
+  difficulty: string;
+  repetitions: number;
+  easeFactor: number;
+  intervalDays: number;
+  nextReview: Date;
+}
 
-  if (!card) {
-    throw new Error("Card not found");
+/**
+ * Exact SM-2.
+ *
+ * The previous implementation guessed the previous interval from the
+ * repetition count, which compounds error after the 3rd review. We now persist
+ * `interval_days` so the schedule is reproducible:
+ *
+ *   EF' = EF + (0.1 - (5-q) * (0.08 + (5-q) * 0.02)),  EF >= 1.3
+ *   q < 3  -> repetitions = 0, interval = 1 (relearn)
+ *   n = 1  -> interval = 1
+ *   n = 2  -> interval = 6
+ *   n > 2  -> interval = round(previousInterval * EF')
+ */
+export const updateCardReview = async (
+  cardId: number,
+  difficulty: string,
+): Promise<ReviewResult> => {
+  const QUALITY_MAP: Record<string, number> = { hard: 2, medium: 4, easy: 5 };
+  const quality = QUALITY_MAP[difficulty];
+
+  if (quality === undefined) {
+    throw Object.assign(new Error("Invalid difficulty"), {
+      code: "INVALID_DIFFICULTY",
+    });
   }
 
-  const currentRepetitions = Number(card.repetitions) || 0;
-  const currentEaseFactor = Number(card.ease_factor) || 2.5;
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
 
-  // Map difficulty to SM-2 quality (0-5)
-  const qualityMap: { [key: string]: number } = {
-    hard: 1,
-    medium: 3,
-    easy: 5,
-  };
-  const quality = qualityMap[difficulty] || 3;
+    const {
+      rows: [card],
+    } = await client.query(
+      "SELECT repetitions, ease_factor, interval_days FROM cards WHERE id = $1 FOR UPDATE",
+      [cardId],
+    );
 
-  // Calculate new ease factor: EF' = EF + (0.1 - (5-q)*(0.08+(5-q)*0.02))
-  let newEaseFactor =
-    currentEaseFactor + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02));
-  if (Number.isNaN(newEaseFactor)) {
-    newEaseFactor = 2.5;
+    if (!card) throw notFoundError("Card not found");
+
+    const repetitions = Number(card.repetitions) || 0;
+    const easeBefore = Number(card.ease_factor) || 2.5;
+    const previousInterval = Number(card.interval_days) || 0;
+
+    let newRepetitions: number;
+    let intervalDays: number;
+
+    if (quality < 3) {
+      newRepetitions = 0;
+      intervalDays = 1;
+    } else {
+      newRepetitions = repetitions + 1;
+      if (newRepetitions === 1) intervalDays = 1;
+      else if (newRepetitions === 2) intervalDays = 6;
+      // Classic SM-2: the new interval uses the ease factor from BEFORE this
+      // review, then the ease factor is updated for the next one.
+      else intervalDays = Math.max(1, Math.round(previousInterval * easeBefore));
+    }
+
+    let easeFactor =
+      easeBefore + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02));
+    if (!Number.isFinite(easeFactor)) easeFactor = 2.5;
+    easeFactor = Math.max(1.3, Math.round(easeFactor * 100) / 100);
+
+    const {
+      rows: [updated],
+    } = await client.query(
+      `UPDATE cards
+          SET difficulty = $1,
+              repetitions = $2,
+              ease_factor = $3,
+              interval_days = $4,
+              next_review = CURRENT_TIMESTAMP + ($4::int * INTERVAL '1 day'),
+              updated_at = CURRENT_TIMESTAMP
+        WHERE id = $5
+        RETURNING next_review`,
+      [difficulty, newRepetitions, easeFactor, intervalDays, cardId],
+    );
+
+    await client.query("COMMIT");
+
+    logger.debug(
+      {
+        cardId,
+        difficulty,
+        quality,
+        repetitions: newRepetitions,
+        easeFactor,
+        intervalDays,
+      },
+      "card_review_scheduled",
+    );
+
+    return {
+      difficulty,
+      repetitions: newRepetitions,
+      easeFactor,
+      intervalDays,
+      nextReview: updated.next_review as Date,
+    };
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    logger.error({ err: error, cardId }, "updateCardReview_failed");
+    throw error;
+  } finally {
+    client.release();
   }
-  newEaseFactor = Math.max(1.3, newEaseFactor); // Minimum EF is 1.3
-
-  // Calculate new repetitions
-  const newRepetitions = currentRepetitions + 1;
-
-  // Calculate interval (in days)
-  let interval: number;
-  if (newRepetitions === 1) {
-    interval = 1;
-  } else if (newRepetitions === 2) {
-    interval = 6;
-  } else {
-    // For repetitions > 2, we need previous interval
-    // Since we don't store it, approximate based on current repetitions
-    // This is a simplification; in full SM-2, you'd store previous interval
-    const prevInterval =
-      newRepetitions === 3
-        ? 6
-        : 6 * Math.pow(currentEaseFactor, newRepetitions - 3);
-    interval = prevInterval * newEaseFactor;
-  }
-
-  // Guard against invalid interval calculation
-  if (!Number.isFinite(interval) || interval <= 0) {
-    interval = 1;
-  }
-
-  // Calculate next review date
-  const nextReview = new Date();
-  nextReview.setDate(nextReview.getDate() + Math.round(interval));
-
-  // Update card
-  const { rowCount } = await db.query(
-    `UPDATE cards SET
-       difficulty = $1,
-       repetitions = $2,
-       ease_factor = $3,
-       next_review = $4
-     WHERE id = $5`,
-    [difficulty, newRepetitions, newEaseFactor, nextReview, cardId],
-  );
-
-  return rowCount;
 };
 
 // ─── STUDY SESSION QUERIES ────────────────────────────────────────────────────
@@ -284,101 +369,105 @@ export const createStudySession = async (
   correctAnswers: number,
   totalCards: number,
 ) => {
-  console.log(
-    `[Session] Creating: user=${userId} deck=${deckId} correct=${correctAnswers}/${totalCards}`,
-  );
-  const { rows } = await db.query(
-    "INSERT INTO study_sessions (user_id, deck_id, correct_answers, total_cards) VALUES ($1, $2, $3, $4) RETURNING id",
-    [userId, deckId, correctAnswers, totalCards],
-  );
-  return { insertId: rows[0].id, ...rows[0] };
+  try {
+    const { rows } = await db.query(
+      "INSERT INTO study_sessions (user_id, deck_id, correct_answers, total_cards) VALUES ($1, $2, $3, $4) RETURNING id",
+      [userId, deckId, correctAnswers, totalCards],
+    );
+    logger.debug(
+      { userId, deckId, correctAnswers, totalCards },
+      "study_session_created",
+    );
+    return { insertId: rows[0].id, ...rows[0] };
+  } catch (error) {
+    return logAndRethrow("createStudySession", error);
+  }
 };
 
 export const updateUserStreak = async (userId: number) => {
-  const { rows } = await db.query(
-    `SELECT
-       streak,
-       last_study_date,
-       (CURRENT_DATE - last_study_date::date) AS days_diff
-     FROM users
-     WHERE id = $1`,
-    [userId],
-  );
-
-  const user = rows[0];
-  if (!user) throw new Error("User not found");
-
-  const daysDiff: number | null = user.days_diff;
-  const currentStreak: number = user.streak ?? 0;
-
-  if (daysDiff === 0) {
-    console.log(
-      `[Streak] User ${userId}: already studied today. streak stays at ${currentStreak}`,
+  try {
+    const { rows } = await db.query(
+      `SELECT
+         streak,
+         last_study_date,
+         (CURRENT_DATE - last_study_date::date) AS days_diff
+       FROM users
+       WHERE id = $1`,
+      [userId],
     );
-    return { streak: currentStreak, changed: false };
+
+    const user = rows[0];
+    if (!user) throw notFoundError("User not found");
+
+    const daysDiff: number | null = user.days_diff;
+    const currentStreak: number = user.streak ?? 0;
+
+    if (daysDiff === 0) {
+      logger.debug({ userId, streak: currentStreak }, "streak_unchanged");
+      return { streak: currentStreak, changed: false };
+    }
+
+    const newStreak = daysDiff === 1 ? currentStreak + 1 : 1;
+
+    await db.query(
+      "UPDATE users SET streak = $1, last_study_date = CURRENT_DATE WHERE id = $2",
+      [newStreak, userId],
+    );
+
+    logger.info(
+      { userId, previous: currentStreak, streak: newStreak, daysDiff },
+      "streak_updated",
+    );
+
+    return { streak: newStreak, changed: true };
+  } catch (error) {
+    return logAndRethrow("updateUserStreak", error);
   }
-
-  let newStreak: number;
-
-  if (daysDiff === 1) {
-    newStreak = currentStreak + 1;
-    console.log(
-      `[Streak] User ${userId}: consecutive day! ${currentStreak} → ${newStreak}`,
-    );
-  } else {
-    newStreak = 1;
-    console.log(
-      `[Streak] User ${userId}: reset (days_diff=${daysDiff ?? "null"}) → 1`,
-    );
-  }
-
-  await db.query(
-    "UPDATE users SET streak = $1, last_study_date = CURRENT_DATE WHERE id = $2",
-    [newStreak, userId],
-  );
-
-  return { streak: newStreak, changed: true };
 };
 
 export const getStudyStats = async (userId: number) => {
-  const { rows: userRows } = await db.query(
-    "SELECT streak, last_study_date FROM users WHERE id = $1",
-    [userId],
-  );
-  const user = userRows[0];
+  try {
+    const { rows: userRows } = await db.query(
+      "SELECT streak, last_study_date FROM users WHERE id = $1",
+      [userId],
+    );
+    const user = userRows[0];
 
-  const { rows: cardCountRows } = await db.query(
-    `SELECT COUNT(c.id) as "totalCards"
-     FROM cards c
-     INNER JOIN decks d ON c.deck_id = d.id
-     WHERE d.user_id = $1`,
-    [userId],
-  );
-  const totalCards = Number(cardCountRows[0]?.totalCards ?? 0);
+    const { rows: cardCountRows } = await db.query(
+      `SELECT COUNT(c.id) as "totalCards"
+       FROM cards c
+       INNER JOIN decks d ON c.deck_id = d.id
+       WHERE d.user_id = $1`,
+      [userId],
+    );
+    const totalCards = Number(cardCountRows[0]?.totalCards ?? 0);
 
-  const { rows: todayRows } = await db.query(
-    `SELECT COUNT(*) as "studiedToday"
-     FROM study_sessions
-     WHERE user_id = $1 AND created_at::date = CURRENT_DATE`,
-    [userId],
-  );
-  const studiedToday = Number(todayRows[0]?.studiedToday ?? 0);
+    const { rows: todayRows } = await db.query(
+      `SELECT COUNT(*) as "studiedToday"
+       FROM study_sessions
+       WHERE user_id = $1 AND created_at::date = CURRENT_DATE`,
+      [userId],
+    );
+    const studiedToday = Number(todayRows[0]?.studiedToday ?? 0);
 
-  const { rows: dateRows } = await db.query(
-    `SELECT DISTINCT TO_CHAR(created_at, 'YYYY-MM-DD') as study_date
-     FROM study_sessions
-     WHERE user_id = $1
-       AND created_at >= (CURRENT_DATE - INTERVAL '30 days')
-     ORDER BY study_date DESC`,
-    [userId],
-  );
-  const studyDates = dateRows.map((r) => r.study_date as string);
+    const { rows: dateRows } = await db.query(
+      `SELECT DISTINCT TO_CHAR(created_at, 'YYYY-MM-DD') as study_date
+       FROM study_sessions
+       WHERE user_id = $1
+         AND created_at >= (CURRENT_DATE - INTERVAL '30 days')
+       ORDER BY study_date DESC`,
+      [userId],
+    );
+    const studyDates = dateRows.map((r) => r.study_date as string);
 
-  return {
-    streak: user?.streak ?? 0,
-    lastStudyDate: user?.last_study_date ?? null,
-    totalCards,
-    studiedToday,
-    studyDates,
-  };
+    return {
+      streak: user?.streak ?? 0,
+      lastStudyDate: user?.last_study_date ?? null,
+      totalCards,
+      studiedToday,
+      studyDates,
+    };
+  } catch (error) {
+    return logAndRethrow("getStudyStats", error);
+  }
 };

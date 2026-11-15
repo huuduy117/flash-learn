@@ -1,0 +1,10 @@
+const fs = require("fs");
+const r = JSON.parse(fs.readFileSync("D:/backup data/project X/.ua/intermediate/scan-result.json", "utf8"));
+const keys = ["name","description","languages","frameworks","files","totalFiles","filteredByIgnore","estimatedComplexity","importMap"];
+console.log("missing keys:", keys.filter(k => !(k in r)));
+console.log("scriptCompleted present:", ("scriptCompleted" in r));
+console.log("stats present:", ("stats" in r));
+console.log("rawDescription present:", ("rawDescription" in r));
+console.log("readmeHead present:", ("readmeHead" in r));
+console.log("totalFiles:", r.totalFiles, "files.len:", r.files.length, "importMap keys:", Object.keys(r.importMap).length);
+console.log("description:", r.description);

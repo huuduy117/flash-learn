@@ -1,8 +1,12 @@
 import dotenv from "dotenv";
+
 dotenv.config();
 
-import express from "express";
+import express, { NextFunction, Request, Response } from "express";
+import cookieParser from "cookie-parser";
 import cors from "cors";
+import { randomUUID } from "node:crypto";
+import { pinoHttp } from "pino-http";
 
 import authRoutes from "../routes/auth.routes";
 import deckRoutes from "../routes/deck.routes";
@@ -10,43 +14,115 @@ import cardRoutes from "../routes/card.routes";
 import aiRoutes from "../routes/ai.routes";
 import sessionRoutes from "../routes/session.routes";
 import userRoutes from "../routes/user.routes";
-import { testConnection } from "../db/index";
+import { config, assertAuthConfig } from "../config";
+import { logger } from "../logger";
+import { globalLimiter } from "../middleware/rateLimit";
+import { originGuard } from "../middleware/originGuard";
 
-const app = express();
+export const createApp = () => {
+  assertAuthConfig();
 
-app.use(cors());
-app.use(express.json());
+  const app = express();
 
-// Routes
-app.use("/api/auth", authRoutes);
-app.use("/api/users", userRoutes);
-app.use("/api/decks", deckRoutes);
-app.use("/api/cards", cardRoutes);
-app.use("/api/ai", aiRoutes);
-app.use("/api/sessions", sessionRoutes);
+  // Render/Vercel put the app behind a reverse proxy; rate limiting and
+  // `req.ip` need the real client IP.
+  app.set("trust proxy", 1);
+  app.disable("x-powered-by");
 
-// Health check
-app.get("/api/health", (req, res) => {
-  res.status(200).json({
-    ok: true,
-    service: "FlashLearn API",
-    time: new Date().toISOString(),
-    requestPath: req.path,
+  app.use(
+    pinoHttp({
+      logger,
+      genReqId: (req, res) => {
+        const headerValue = req.headers["x-request-id"];
+        const requestId =
+          (Array.isArray(headerValue) ? headerValue[0] : headerValue) ||
+          randomUUID();
+        res.setHeader("x-request-id", requestId);
+        return requestId;
+      },
+      customLogLevel: (_req, res, err) => {
+        if (err || res.statusCode >= 500) return "error";
+        if (res.statusCode >= 400) return "warn";
+        return "info";
+      },
+      autoLogging: {
+        ignore: (req) => req.url === "/api/health",
+      },
+    }),
+  );
+
+  app.use(
+    cors({
+      origin: config.corsOrigins,
+      credentials: true,
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "Authorization", "X-Request-Id"],
+      exposedHeaders: ["X-Request-Id"],
+      maxAge: 600,
+    }),
+  );
+
+  app.use(express.json({ limit: "1mb" }));
+  app.use(cookieParser());
+  app.use(originGuard);
+  app.use(globalLimiter);
+
+  // Routes
+  app.use("/api/auth", authRoutes);
+  app.use("/api/users", userRoutes);
+  app.use("/api/decks", deckRoutes);
+  app.use("/api/cards", cardRoutes);
+  app.use("/api/ai", aiRoutes);
+  app.use("/api/sessions", sessionRoutes);
+
+  // Health check
+  app.get("/api/health", (req, res) => {
+    res.status(200).json({
+      ok: true,
+      service: "FlashLearn API",
+      time: new Date().toISOString(),
+      requestId: (req as any).id,
+    });
   });
-});
 
-app.get("/", (req, res) => {
-  res.json({ message: "Flashcard API is running" });
-});
+  app.get("/", (_req, res) => {
+    res.json({ message: "Flashcard API is running" });
+  });
 
-const PORT = process.env.PORT || 5000;
-app.listen(PORT, async () => {
-  console.log(`Server running on port ${PORT}`);
-  // Test database connection
-  const dbConnected = await testConnection();
-  if (!dbConnected) {
-    console.error(
-      "Failed to connect to database. Please check your Database configuration.",
+  app.use((req: Request, res: Response) => {
+    res.status(404).json({
+      message: "Route not found",
+      code: "NOT_FOUND",
+      requestId: (req as any).id,
+    });
+  });
+
+  // Central error handler: JSON parse errors and anything a controller
+  // forwards via next(error).
+  app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
+    const status = err?.status ?? err?.statusCode ?? 500;
+
+    if (err?.type === "entity.parse.failed") {
+      return res.status(400).json({
+        message: "Invalid JSON body",
+        code: "INVALID_JSON",
+        requestId: (req as any).id,
+      });
+    }
+
+    logger.error(
+      { err, requestId: (req as any).id, path: req.path, method: req.method },
+      "unhandled_request_error",
     );
-  }
-});
+
+    return res.status(status >= 400 && status < 600 ? status : 500).json({
+      message: "Internal server error",
+      code: "INTERNAL_ERROR",
+      requestId: (req as any).id,
+    });
+  });
+
+  return app;
+};
+
+export default createApp;

@@ -1,100 +1,67 @@
 import apiClient from "@/lib/api-client";
+import type { SignupInput, SigninInput } from "@/lib/shared/schemas";
+
+/**
+ * Auth is cookie-based:
+ *  - the API sets httpOnly `fl_access` (15 min) and `fl_refresh` (30 days)
+ *  - the browser never sees a token, so there is nothing to steal via XSS
+ *  - localStorage is only used for nothing auth-related anymore
+ */
+export interface AuthUser {
+  id: number;
+  name: string;
+  email: string;
+  avatar?: string | null;
+  streak?: number;
+}
 
 export interface AuthResponse {
   message: string;
-  token: string;
-  user: {
-    id: number;
-    name: string;
-    email: string;
-  };
+  user: AuthUser;
 }
 
-export interface SignupRequest {
-  name: string;
-  email: string;
-  password: string;
-}
-
-export interface SigninRequest {
-  email: string;
-  password: string;
-}
+export type SignupRequest = SignupInput;
+export type SigninRequest = SigninInput;
 
 export const authService = {
-  buildTokenCookie(token: string) {
-    const isHttps =
-      typeof window !== "undefined" && window.location.protocol === "https:";
-    const sameSite = isHttps ? "none" : "lax";
-    return `token=${encodeURIComponent(token)}; path=/; max-age=${60 * 60 * 24 * 7}; samesite=${sameSite}${isHttps ? "; secure" : ""}`;
-  },
-
   async signup(data: SignupRequest): Promise<AuthResponse> {
-    const response = await apiClient.post<AuthResponse>("/api/auth/signup", data);
+    const response = await apiClient.post<AuthResponse>(
+      "/api/auth/signup",
+      data,
+    );
     return response.data;
   },
 
   async signin(data: SigninRequest): Promise<AuthResponse> {
-    const response = await apiClient.post<AuthResponse>("/api/auth/signin", data);
+    const response = await apiClient.post<AuthResponse>(
+      "/api/auth/signin",
+      data,
+    );
     return response.data;
   },
 
-  async getProfile() {
-    const response = await apiClient.get("/api/auth/profile");
-    return response.data;
+  async getProfile(): Promise<AuthUser> {
+    const response = await apiClient.get<{ user: AuthUser }>(
+      "/api/auth/profile",
+    );
+    return response.data.user;
   },
 
-  logout() {
-    if (typeof window !== "undefined") {
-      document.cookie = "token=; path=/; max-age=0; samesite=lax";
-      localStorage.removeItem("token");
-      localStorage.removeItem("user");
-    }
+  async refresh(): Promise<AuthUser> {
+    const response = await apiClient.post<{ user: AuthUser }>(
+      "/api/auth/refresh",
+    );
+    return response.data.user;
   },
 
-  getToken() {
-    if (typeof window !== "undefined") {
-      return localStorage.getItem("token");
+  /** Revokes the refresh token server-side and clears both cookies. */
+  async logout(): Promise<void> {
+    try {
+      await apiClient.post("/api/auth/logout");
+    } catch {
+      // Best effort: the client must be able to log out while offline.
     }
-    return null;
-  },
-
-  setToken(token: string) {
-    if (typeof window !== "undefined") {
-      localStorage.setItem("token", token);
-      document.cookie = this.buildTokenCookie(token);
-    }
-  },
-
-  getUser() {
-    if (typeof window !== "undefined") {
-      const user = localStorage.getItem("user");
-      return user ? JSON.parse(user) : null;
-    }
-    return null;
-  },
-
-  setUser(user: any) {
-    if (typeof window !== "undefined") {
-      localStorage.setItem("user", JSON.stringify(user));
-    }
-  },
-
-  isAuthenticated() {
-    return this.getToken() !== null;
-  },
-
-  syncTokenCookie() {
-    if (typeof window === "undefined") {
-      return;
-    }
-
-    const token = this.getToken();
-    if (!token) {
-      document.cookie = "token=; path=/; max-age=0; samesite=lax";
-      return;
-    }
-
-    document.cookie = this.buildTokenCookie(token);
   },
 };
+
+export default authService;

@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS cards (
   difficulty TEXT CHECK(difficulty IN ('easy', 'medium', 'hard')) DEFAULT 'medium',
   repetitions INT NOT NULL DEFAULT 0,
   ease_factor DECIMAL(3,2) NOT NULL DEFAULT 2.5,
+  interval_days INT NOT NULL DEFAULT 0,
   next_review TIMESTAMP NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -70,3 +71,21 @@ CREATE INDEX IF NOT EXISTS idx_decks_user_id ON decks(user_id);
 CREATE INDEX IF NOT EXISTS idx_cards_deck_id ON cards(deck_id);
 CREATE INDEX IF NOT EXISTS idx_cards_next_review ON cards(next_review);
 CREATE INDEX IF NOT EXISTS idx_study_sessions_user_deck ON study_sessions(user_id, deck_id);
+
+-- Refresh tokens (auth): only the SHA-256 hash of the token is stored.
+CREATE TABLE IF NOT EXISTS refresh_tokens (
+  id SERIAL PRIMARY KEY,
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  family_id UUID NOT NULL,
+  expires_at TIMESTAMP NOT NULL,
+  revoked_at TIMESTAMP NULL,
+  replaced_by_hash TEXT NULL,
+  user_agent TEXT NULL,
+  ip TEXT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_refresh_tokens_user_id ON refresh_tokens(user_id);
+CREATE INDEX IF NOT EXISTS idx_refresh_tokens_family_id ON refresh_tokens(family_id);
+CREATE INDEX IF NOT EXISTS idx_refresh_tokens_expires_at ON refresh_tokens(expires_at);

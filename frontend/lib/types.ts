@@ -9,6 +9,8 @@ export interface Flashcard {
   difficulty: "easy" | "medium" | "hard";
   repetitions: number;
   easeFactor: number;
+  /** Stored SM-2 interval in days (0 = new card, due immediately). */
+  intervalDays?: number;
 }
 
 export interface Deck {

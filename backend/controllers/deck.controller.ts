@@ -7,22 +7,35 @@ import {
   updateDeck,
   deleteDeck,
 } from "../db/queries";
+import { logger } from "../logger";
+import type { CreateDeckInput, UpdateDeckInput } from "../shared/schemas";
+
+const mapDeck = (d: any) => ({
+  id: d.id,
+  name: d.name || "",
+  topic: d.topic || "",
+  description: d.description || "",
+  color: d.color || null,
+  cardCount: d.cardCount ?? 0,
+  userId: d.user_id,
+  createdAt: d.created_at ?? null,
+  lastStudied: d.lastStudied || null,
+});
 
 export const createDeckController = async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.userId;
     if (!userId) {
-      return res.status(401).json({ message: "Unauthorized" });
+      return res.status(401).json({ message: "Unauthorized", code: "NO_TOKEN" });
     }
 
-    const { name, topic, description, color } = req.body;
-
-    if (!name) {
-      return res.status(400).json({ message: "Deck name is required" });
-    }
+    const { name, topic, description, color } =
+      req.body as CreateDeckInput;
 
     const result = await createDeck(userId, name, topic, description, color);
-    const deckId = (result as any).insertId;
+    const deckId = result.insertId;
+
+    logger.info({ userId, deckId }, "deck_created");
 
     return res.status(201).json({
       message: "Deck created successfully",
@@ -37,8 +50,10 @@ export const createDeckController = async (req: AuthRequest, res: Response) => {
       },
     });
   } catch (error) {
-    console.error("Create deck error:", error);
-    return res.status(500).json({ message: "Failed to create deck", error });
+    logger.error({ err: error, userId: req.userId }, "create_deck_failed");
+    return res
+      .status(500)
+      .json({ message: "Failed to create deck", code: "CREATE_DECK_FAILED" });
   }
 };
 
@@ -46,148 +61,127 @@ export const getDecks = async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.userId;
     if (!userId) {
-      return res.status(401).json({ message: "Unauthorized" });
+      return res.status(401).json({ message: "Unauthorized", code: "NO_TOKEN" });
     }
 
     const decks = await getDecksByUserId(userId);
 
-    const mappedDecks = (decks as any[]).map((d: any) => ({
-      id: d.id,
-      name: d.name || "",
-      topic: d.topic || "",
-      description: d.description || "",
-      color: d.color || null,
-      cardCount: d.cardCount ?? 0,
-      userId: d.user_id,
-      lastStudied: d.lastStudied || null,
-    }));
-
     return res.json({
       message: "Decks retrieved successfully",
-      decks: mappedDecks,
+      decks: (decks as any[]).map(mapDeck),
     });
   } catch (error) {
-    console.error("Get decks error:", error);
-    return res.status(500).json({ message: "Failed to get decks", error });
+    logger.error({ err: error, userId: req.userId }, "get_decks_failed");
+    return res
+      .status(500)
+      .json({ message: "Failed to get decks", code: "GET_DECKS_FAILED" });
   }
 };
 
 export const getDeck = async (req: AuthRequest, res: Response) => {
   try {
-    const id = req.params.id as string;
+    const id = Number(req.params.id);
     const userId = req.userId;
 
     if (!userId) {
-      return res.status(401).json({ message: "Unauthorized" });
+      return res.status(401).json({ message: "Unauthorized", code: "NO_TOKEN" });
     }
 
-    const deck = await getDeckById(parseInt(id));
+    const deck = await getDeckById(id);
 
     if (!deck) {
-      return res.status(404).json({ message: "Deck not found" });
+      return res
+        .status(404)
+        .json({ message: "Deck not found", code: "DECK_NOT_FOUND" });
     }
 
-    // Check ownership
     if (deck.user_id !== userId) {
-      return res.status(403).json({ message: "Forbidden" });
+      return res.status(403).json({ message: "Forbidden", code: "FORBIDDEN" });
     }
 
     return res.json({
       message: "Deck retrieved successfully",
-      deck: {
-        ...deck,
-        name: (deck as any).name || "",
-        topic: (deck as any).topic || "",
-        description: (deck as any).description || "",
-        color: (deck as any).color || null,
-        userId: (deck as any).user_id,
-        cardCount: (deck as any).cardCount ?? 0,
-        lastStudied: (deck as any).lastStudied || null,
-      },
+      deck: mapDeck(deck),
     });
   } catch (error) {
-    console.error("Get deck error:", error);
-    return res.status(500).json({ message: "Failed to get deck", error });
+    logger.error({ err: error, deckId: req.params.id }, "get_deck_failed");
+    return res
+      .status(500)
+      .json({ message: "Failed to get deck", code: "GET_DECK_FAILED" });
   }
 };
 
 export const updateDeckController = async (req: AuthRequest, res: Response) => {
   try {
-    const id = req.params.id as string;
+    const id = Number(req.params.id);
     const userId = req.userId;
-    const { name, topic, description, color } = req.body;
+    const { name, topic, description, color } =
+      req.body as UpdateDeckInput;
 
     if (!userId) {
-      return res.status(401).json({ message: "Unauthorized" });
+      return res.status(401).json({ message: "Unauthorized", code: "NO_TOKEN" });
     }
 
-    if (!name) {
-      return res.status(400).json({ message: "Deck name is required" });
-    }
-
-    const deck = await getDeckById(parseInt(id));
+    const deck = await getDeckById(id);
 
     if (!deck) {
-      return res.status(404).json({ message: "Deck not found" });
+      return res
+        .status(404)
+        .json({ message: "Deck not found", code: "DECK_NOT_FOUND" });
     }
 
-    // Check ownership
     if (deck.user_id !== userId) {
-      return res.status(403).json({ message: "Forbidden" });
+      return res.status(403).json({ message: "Forbidden", code: "FORBIDDEN" });
     }
 
-    await updateDeck(parseInt(id), name, topic, description, color);
-
-    // Return updated deck
-    const updatedDeck = await getDeckById(parseInt(id));
+    await updateDeck(id, name, topic, description, color);
+    const updatedDeck = await getDeckById(id);
 
     return res.json({
       message: "Deck updated successfully",
-      deck: {
-        ...updatedDeck,
-        name: (updatedDeck as any).name || "",
-        topic: (updatedDeck as any).topic || "",
-        description: (updatedDeck as any).description || "",
-        color: (updatedDeck as any).color || null,
-        userId: (updatedDeck as any).user_id,
-        cardCount: (updatedDeck as any).cardCount ?? 0,
-        lastStudied: (updatedDeck as any).lastStudied || null,
-      },
+      deck: mapDeck(updatedDeck),
     });
   } catch (error) {
-    console.error("Update deck error:", error);
-    return res.status(500).json({ message: "Failed to update deck", error });
+    logger.error({ err: error, deckId: req.params.id }, "update_deck_failed");
+    return res
+      .status(500)
+      .json({ message: "Failed to update deck", code: "UPDATE_DECK_FAILED" });
   }
 };
 
 export const deleteDeckController = async (req: AuthRequest, res: Response) => {
   try {
-    const id = req.params.id as string;
+    const id = Number(req.params.id);
     const userId = req.userId;
 
     if (!userId) {
-      return res.status(401).json({ message: "Unauthorized" });
+      return res.status(401).json({ message: "Unauthorized", code: "NO_TOKEN" });
     }
 
-    const deck = await getDeckById(parseInt(id));
+    const deck = await getDeckById(id);
 
     if (!deck) {
-      return res.status(404).json({ message: "Deck not found" });
+      return res
+        .status(404)
+        .json({ message: "Deck not found", code: "DECK_NOT_FOUND" });
     }
 
-    // Check ownership
     if (deck.user_id !== userId) {
-      return res.status(403).json({ message: "Forbidden" });
+      return res.status(403).json({ message: "Forbidden", code: "FORBIDDEN" });
     }
 
-    await deleteDeck(parseInt(id));
+    await deleteDeck(id);
+
+    logger.info({ userId, deckId: id }, "deck_deleted");
 
     return res.json({
       message: "Deck deleted successfully",
-      deckId: parseInt(id),
+      deckId: id,
     });
   } catch (error) {
-    console.error("Delete deck error:", error);
-    return res.status(500).json({ message: "Failed to delete deck", error });
+    logger.error({ err: error, deckId: req.params.id }, "delete_deck_failed");
+    return res
+      .status(500)
+      .json({ message: "Failed to delete deck", code: "DELETE_DECK_FAILED" });
   }
 };

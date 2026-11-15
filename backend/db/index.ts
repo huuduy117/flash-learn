@@ -1,5 +1,6 @@
 import pkg from "pg";
 import dotenv from "dotenv";
+import { logger } from "../logger";
 
 dotenv.config();
 
@@ -11,8 +12,8 @@ const isLocal =
   connectionString?.includes("127.0.0.1");
 
 if (!connectionString) {
-  console.error(
-    "[db] DATABASE_URL is not set. Add it to backend/.env (use the Supabase pooler host, not db.<ref>.supabase.co).",
+  logger.error(
+    "DATABASE_URL is not set. Add it to backend/.env (use the Supabase pooler host, not db.<ref>.supabase.co).",
   );
 }
 
@@ -24,14 +25,18 @@ export const db = new Pool({
   idleTimeoutMillis: 30_000,
 });
 
+export const closeDb = async (): Promise<void> => {
+  await db.end();
+};
+
 export const testConnection = async (): Promise<boolean> => {
   try {
     const client = await db.connect();
-    console.log("Database connected successfully");
     client.release();
+    logger.info("database_connected");
     return true;
   } catch (error) {
-    console.error("Database connection failed:", error);
+    logger.error({ err: error }, "database_connection_failed");
     return false;
   }
 };

@@ -3,7 +3,7 @@ import { userService, UpdateProfileRequest } from '@/services/user.service'
 import { queryKeys } from '@/lib/query-keys'
 import { useAuth } from '@/context/auth-context'
 
-/** Fetch full user profile from the API (not just the localStorage snapshot) */
+/** Fetch full user profile from the API (from the httpOnly cookie session) */
 export function useUserProfile() {
   return useQuery({
     queryKey: queryKeys.user.me(),
@@ -13,7 +13,7 @@ export function useUserProfile() {
   })
 }
 
-/** Update display name — syncs to DB, cache, AuthContext, and localStorage */
+/** Update display name — syncs to DB, React Query cache and AuthContext */
 export function useUpdateProfile() {
   const queryClient = useQueryClient()
   const { updateUser } = useAuth()
@@ -23,13 +23,13 @@ export function useUpdateProfile() {
     onSuccess: (updatedUser) => {
       // Sync React Query cache
       queryClient.setQueryData(queryKeys.user.me(), updatedUser)
-      // Sync AuthContext + localStorage
+      // Sync AuthContext (user lives in memory only)
       updateUser({ name: updatedUser.name, avatar: updatedUser.avatar })
     },
   })
 }
 
-/** Upload a new avatar — syncs URL to DB, cache, AuthContext, and localStorage */
+/** Upload a new avatar — syncs URL to DB, React Query cache and AuthContext */
 export function useUploadAvatar() {
   const queryClient = useQueryClient()
   const { updateUser } = useAuth()

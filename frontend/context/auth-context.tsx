@@ -1,15 +1,17 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { authService } from "@/services/auth.service";
+import authService, { AuthUser } from "@/services/auth.service";
+import { SESSION_EXPIRED_EVENT } from "@/lib/api-client";
 
-export interface User {
-  id: number;
-  name: string;
-  email: string;
-  avatar?: string | null;
-}
+export type User = AuthUser;
 
 interface AuthContextType {
   user: User | null;
@@ -18,7 +20,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<void>;
   signup: (name: string, email: string, password: string) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
   updateUser: (partial: Partial<User>) => void;
 }
 
@@ -30,89 +32,91 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isInitializing, setIsInitializing] = useState(true);
   const queryClient = useQueryClient();
 
-  // Restore authentication on mount (and only on mount)
+  // Restore the session from the httpOnly cookie. There is no token in
+  // localStorage anymore: if the cookie is valid, /api/auth/profile answers;
+  // if the access cookie expired, the API client silently refreshes first.
   useEffect(() => {
-    const restoreAuth = () => {
-      try {
-        const storedUser = authService.getUser();
-        const token = authService.getToken();
+    let cancelled = false;
 
-        // Only restore if both token and user data exist
-        if (storedUser && token && authService.isAuthenticated()) {
-          authService.syncTokenCookie();
-          setUser(storedUser);
-        } else {
-          // Clear if partial data exists
-          if (storedUser || token) {
-            authService.logout();
-          }
+    const restoreSession = async () => {
+      try {
+        const profile = await authService.getProfile();
+        if (!cancelled) setUser(profile);
+      } catch {
+        if (!cancelled) {
           setUser(null);
+          queryClient.clear();
         }
-      } catch (error) {
-        console.error("Error restoring auth:", error);
-        setUser(null);
       } finally {
-        setIsInitializing(false);
+        if (!cancelled) setIsInitializing(false);
       }
     };
 
-    restoreAuth();
-  }, []); // Only run on mount
+    restoreSession();
 
-  const login = async (email: string, password: string) => {
-    setLoading(true);
-    try {
-      const response = await authService.signin({ email, password });
-      // Drop all cached queries (decks, cards, stats) so data from a
-      // previously signed-in account never leaks into this session.
-      queryClient.clear();
-      authService.setToken(response.token);
-      authService.setUser(response.user);
-      authService.syncTokenCookie();
-      setUser(response.user);
-    } catch (error) {
-      authService.logout();
+    return () => {
+      cancelled = true;
+    };
+  }, [queryClient]);
+
+  // Fired by the API client when a refresh attempt fails (token revoked,
+  // reuse detected, or the refresh cookie expired).
+  useEffect(() => {
+    const onSessionExpired = () => {
       setUser(null);
-      throw error;
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const signup = async (name: string, email: string, password: string) => {
-    setLoading(true);
-    try {
-      const response = await authService.signup({ name, email, password });
-      authService.setToken(response.token);
-      authService.setUser(response.user);
-      authService.syncTokenCookie();
-      setUser(response.user);
-    } catch (error) {
-      authService.logout();
       queryClient.clear();
-      setUser(null);
-      throw error;
-    } finally {
-      setLoading(false);
-    }
-  };
+    };
 
-  const logout = () => {
-    authService.logout();
-    // Clear all cached data so no decks/cards/stats from this account
-    // are visible after switching to another account.
+    window.addEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
+    return () =>
+      window.removeEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
+  }, [queryClient]);
+
+  const login = useCallback(
+    async (email: string, password: string) => {
+      setLoading(true);
+      try {
+        // Drop cached data from any previously signed-in account first.
+        queryClient.clear();
+        const response = await authService.signin({ email, password });
+        setUser(response.user);
+      } catch (error) {
+        setUser(null);
+        throw error;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [queryClient],
+  );
+
+  const signup = useCallback(
+    async (name: string, email: string, password: string) => {
+      setLoading(true);
+      try {
+        queryClient.clear();
+        const response = await authService.signup({ name, email, password });
+        setUser(response.user);
+      } catch (error) {
+        setUser(null);
+        throw error;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [queryClient],
+  );
+
+  const logout = useCallback(async () => {
+    // Revoke the refresh token server-side, then clear client caches.
+    await authService.logout();
     queryClient.clear();
     setUser(null);
-  };
+  }, [queryClient]);
 
-  const updateUser = (partial: Partial<User>) => {
-    setUser((prev) => {
-      if (!prev) return prev;
-      const next = { ...prev, ...partial };
-      authService.setUser(next);
-      return next;
-    });
-  };
+  const updateUser = useCallback((partial: Partial<User>) => {
+    setUser((prev) => (prev ? { ...prev, ...partial } : prev));
+  }, []);
 
   const value = React.useMemo(
     () => ({
@@ -125,14 +129,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       logout,
       updateUser,
     }),
-    [user, loading, isInitializing] // login, signup, logout, updateUser are stable since they don't depend on changing closure vars or we can assume they just act on state setters
+    [user, loading, isInitializing, login, signup, logout, updateUser],
   );
 
-  return (
-    <AuthContext.Provider value={value}>
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

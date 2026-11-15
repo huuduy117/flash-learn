@@ -6,6 +6,8 @@ import {
   getStudyStats,
   getDeckById,
 } from "../db/queries";
+import { logger } from "../logger";
+import type { CreateSessionInput } from "../shared/schemas";
 
 /**
  * POST /api/sessions
@@ -20,68 +22,55 @@ export const createSessionController = async (
   try {
     const userId = req.userId;
     if (!userId) {
-      return res.status(401).json({ message: "Unauthorized" });
+      return res.status(401).json({ message: "Unauthorized", code: "NO_TOKEN" });
     }
 
-    const { deckId, correctAnswers, totalCards } = req.body;
+    const { deckId, correctAnswers, totalCards } =
+      req.body as CreateSessionInput;
 
-    if (!deckId || totalCards == null || correctAnswers == null) {
-      return res
-        .status(400)
-        .json({ message: "Missing fields: deckId, correctAnswers, totalCards" });
-    }
-
-    const parsedDeckId = parseInt(deckId);
-    const parsedCorrect = parseInt(correctAnswers);
-    const parsedTotal = parseInt(totalCards);
-
-    if (
-      isNaN(parsedDeckId) ||
-      isNaN(parsedCorrect) ||
-      isNaN(parsedTotal) ||
-      parsedTotal <= 0
-    ) {
-      return res.status(400).json({ message: "Invalid numeric values" });
-    }
-
-    // Verify deck ownership
-    const deck = await getDeckById(parsedDeckId);
+    const deck = await getDeckById(deckId);
     if (!deck || deck.user_id !== userId) {
-      return res.status(403).json({ message: "Forbidden" });
+      return res.status(403).json({ message: "Forbidden", code: "FORBIDDEN" });
     }
 
-    // 1. Save the study session
     const sessionResult = await createStudySession(
       userId,
-      parsedDeckId,
-      parsedCorrect,
-      parsedTotal,
+      deckId,
+      correctAnswers,
+      totalCards,
     );
-    const sessionId = (sessionResult as any).insertId;
 
-    // 2. Update streak (idempotent — safe to call even if already studied today)
     const { streak } = await updateUserStreak(userId);
 
-    console.log(
-      `[Session] Saved session #${sessionId} for user ${userId}, new streak: ${streak}`,
+    logger.info(
+      {
+        userId,
+        deckId,
+        sessionId: sessionResult.insertId,
+        correctAnswers,
+        totalCards,
+        streak,
+      },
+      "study_session_saved",
     );
 
     return res.status(201).json({
       message: "Study session saved successfully",
       session: {
-        id: sessionId,
+        id: sessionResult.insertId,
         userId,
-        deckId: parsedDeckId,
-        correctAnswers: parsedCorrect,
-        totalCards: parsedTotal,
+        deckId,
+        correctAnswers,
+        totalCards,
       },
       streak,
     });
-  } catch (error: any) {
-    console.error("Create session error:", error);
-    return res
-      .status(500)
-      .json({ message: "Failed to save session", error: error.message });
+  } catch (error) {
+    logger.error({ err: error, userId: req.userId }, "create_session_failed");
+    return res.status(500).json({
+      message: "Failed to save session",
+      code: "CREATE_SESSION_FAILED",
+    });
   }
 };
 
@@ -95,7 +84,7 @@ export const getStatsController = async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.userId;
     if (!userId) {
-      return res.status(401).json({ message: "Unauthorized" });
+      return res.status(401).json({ message: "Unauthorized", code: "NO_TOKEN" });
     }
 
     const stats = await getStudyStats(userId);
@@ -104,10 +93,10 @@ export const getStatsController = async (req: AuthRequest, res: Response) => {
       message: "Stats retrieved successfully",
       stats,
     });
-  } catch (error: any) {
-    console.error("Get stats error:", error);
+  } catch (error) {
+    logger.error({ err: error, userId: req.userId }, "get_stats_failed");
     return res
       .status(500)
-      .json({ message: "Failed to get stats", error: error.message });
+      .json({ message: "Failed to get stats", code: "GET_STATS_FAILED" });
   }
 };

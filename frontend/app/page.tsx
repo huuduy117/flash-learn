@@ -77,8 +77,11 @@ export default function DashboardPage() {
     }
   }, [isAuthenticated, isInitializing, router]);
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    // Wait for the server to revoke the refresh token / clear cookies before
+    // navigating, otherwise the middleware still sees a session and bounces
+    // the user back to the dashboard.
+    await logout();
     router.replace("/login");
   };
 
