@@ -23,8 +23,7 @@ test("signup, create a deck, add a card and study it", async ({ page }) => {
   await page.locator("#terms").click();
 
   await page.getByRole("button", { name: "Create account" }).click();
-
-  await page.waitForURL("/", { timeout: 30_000 });
+  await expect(page).toHaveURL(/.*\/(\?.*)?$/);
   await expect(
     page.getByRole("heading", { name: new RegExp(`Welcome back, ${name}`) }),
   ).toBeVisible();
@@ -38,16 +37,16 @@ test("signup, create a deck, add a card and study it", async ({ page }) => {
 
   // ── Create deck ───────────────────────────────────────────────────────────
   await page.getByRole("link", { name: "Add new" }).click();
-  await page.waitForURL(/\/decks\/new$/);
+  await expect(page).toHaveURL(/\/decks\/new$/);
 
   await page.fill("#name", deckName);
   await page.fill("#topic", "E2E testing");
   await page.getByRole("button", { name: "Create Deck" }).click();
 
-  await page.waitForURL("/", { timeout: 30_000 });
+  await expect(page).toHaveURL(/.*\/(\?.*)?$/);
   await page.getByRole("link", { name: new RegExp(deckName) }).click();
 
-  await page.waitForURL(/\/decks\/\d+$/);
+  await expect(page).toHaveURL(/\/decks\/\d+$/);
   await expect(page.getByRole("heading", { name: deckName })).toBeVisible();
 
   // ── Add a card ────────────────────────────────────────────────────────────
@@ -69,7 +68,7 @@ test("signup, create a deck, add a card and study it", async ({ page }) => {
 
   // ── Study ─────────────────────────────────────────────────────────────────
   await page.getByRole("link", { name: "Study Now" }).click();
-  await page.waitForURL(/\/study\/\d+$/);
+  await expect(page).toHaveURL(/\/study\/\d+$/);
 
   await expect(page.getByText("Card 1 of 1")).toBeVisible();
 
