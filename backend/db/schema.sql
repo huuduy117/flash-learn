@@ -1,5 +1,6 @@
-CREATE DATABASE IF NOT EXISTS flashcard_app;
--- Postgres doesn't strictly use "USE", connections are database-specific. So omit `USE flashcard_app;`
+-- PostgreSQL schema. Create the database first (e.g. `createdb flashcard_app`)
+-- then run this file against it. Postgres has no "CREATE DATABASE IF NOT EXISTS"
+-- and no "USE", since a connection is already bound to one database.
 
 -- Users
 CREATE TABLE IF NOT EXISTS users (
