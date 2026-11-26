@@ -1,0 +1,663 @@
+{
+  "scriptCompleted": true,
+  "stats": {
+    "filesScanned": 186,
+    "filesWithImports": 124,
+    "totalEdges": 342
+  },
+  "failures": [],
+  "importMap": {
+    ".claude/memory/db-connection-failure.md": [],
+    ".cursor/plans/frontend_performance_optimization_f3486660.plan.md": [],
+    "DEMO_INSTRUCTIONS.md": [],
+    "README.md": [],
+    "README_DEMO.md": [],
+    "SETUP_GUIDE.md": [],
+    "backend/.env.example": [],
+    "backend/auth/cookies.ts": [
+      "backend/auth/tokens.ts",
+      "backend/config.ts"
+    ],
+    "backend/auth/tokens.ts": [
+      "backend/config.ts"
+    ],
+    "backend/config.ts": [],
+    "backend/controllers/ai.controller.ts": [
+      "backend/db/queries.ts",
+      "backend/logger.ts",
+      "backend/middleware/auth.ts",
+      "backend/shared/schemas.ts"
+    ],
+    "backend/controllers/auth.controller.ts": [
+      "backend/auth/cookies.ts",
+      "backend/auth/tokens.ts",
+      "backend/config.ts",
+      "backend/db/queries.ts",
+      "backend/db/refresh-tokens.ts",
+      "backend/logger.ts",
+      "backend/middleware/auth.ts",
+      "backend/shared/schemas.ts"
+    ],
+    "backend/controllers/card.controller.ts": [
+      "backend/db/queries.ts",
+      "backend/logger.ts",
+      "backend/middleware/auth.ts",
+      "backend/shared/schemas.ts"
+    ],
+    "backend/controllers/deck.controller.ts": [
+      "backend/db/queries.ts",
+      "backend/logger.ts",
+      "backend/middleware/auth.ts",
+      "backend/shared/schemas.ts"
+    ],
+    "backend/controllers/session.controller.ts": [
+      "backend/db/queries.ts",
+      "backend/logger.ts",
+      "backend/middleware/auth.ts",
+      "backend/shared/schemas.ts"
+    ],
+    "backend/controllers/user.controller.ts": [
+      "backend/db/queries.ts",
+      "backend/logger.ts",
+      "backend/middleware/auth.ts",
+      "backend/shared/schemas.ts"
+    ],
+    "backend/db/index.ts": [
+      "backend/logger.ts"
+    ],
+    "backend/db/queries.ts": [
+      "backend/db/index.ts",
+      "backend/logger.ts"
+    ],
+    "backend/db/refresh-tokens.ts": [
+      "backend/db/index.ts",
+      "backend/logger.ts"
+    ],
+    "backend/db/schema.sql": [],
+    "backend/logger.ts": [
+      "backend/config.ts"
+    ],
+    "backend/middleware/auth.ts": [
+      "backend/auth/tokens.ts",
+      "backend/config.ts",
+      "backend/logger.ts"
+    ],
+    "backend/middleware/originGuard.ts": [
+      "backend/config.ts",
+      "backend/logger.ts"
+    ],
+    "backend/middleware/rateLimit.ts": [
+      "backend/config.ts",
+      "backend/middleware/auth.ts"
+    ],
+    "backend/middleware/validate.ts": [
+      "backend/logger.ts"
+    ],
+    "backend/migrate-data.js": [],
+    "backend/migrate-supabase-to-laragon-mysql.sql": [],
+    "backend/migrate-supabase-to-laragon.sql": [],
+    "backend/migrate.config.js": [],
+    "backend/migrations/1792593171335_initial-schema.js": [],
+    "backend/migrations/1794740000000_auth-hardening-and-interval-days.js": [],
+    "backend/package.json": [],
+    "backend/routes/ai.routes.ts": [
+      "backend/controllers/ai.controller.ts",
+      "backend/middleware/auth.ts",
+      "backend/middleware/rateLimit.ts",
+      "backend/middleware/validate.ts",
+      "backend/shared/schemas.ts"
+    ],
+    "backend/routes/auth.routes.ts": [
+      "backend/controllers/auth.controller.ts",
+      "backend/middleware/auth.ts",
+      "backend/middleware/rateLimit.ts",
+      "backend/middleware/validate.ts",
+      "backend/shared/schemas.ts"
+    ],
+    "backend/routes/card.routes.ts": [
+      "backend/controllers/card.controller.ts",
+      "backend/middleware/auth.ts",
+      "backend/middleware/validate.ts",
+      "backend/shared/schemas.ts"
+    ],
+    "backend/routes/deck.routes.ts": [
+      "backend/controllers/deck.controller.ts",
+      "backend/middleware/auth.ts",
+      "backend/middleware/validate.ts",
+      "backend/shared/schemas.ts"
+    ],
+    "backend/routes/session.routes.ts": [
+      "backend/controllers/session.controller.ts",
+      "backend/middleware/auth.ts",
+      "backend/middleware/validate.ts",
+      "backend/shared/schemas.ts"
+    ],
+    "backend/routes/user.routes.ts": [
+      "backend/controllers/user.controller.ts",
+      "backend/middleware/auth.ts",
+      "backend/middleware/validate.ts",
+      "backend/shared/schemas.ts"
+    ],
+    "backend/shared/schemas.ts": [],
+    "backend/src/app.ts": [
+      "backend/config.ts",
+      "backend/logger.ts",
+      "backend/middleware/originGuard.ts",
+      "backend/middleware/rateLimit.ts",
+      "backend/routes/ai.routes.ts",
+      "backend/routes/auth.routes.ts",
+      "backend/routes/card.routes.ts",
+      "backend/routes/deck.routes.ts",
+      "backend/routes/session.routes.ts",
+      "backend/routes/user.routes.ts"
+    ],
+    "backend/src/index.ts": [
+      "backend/config.ts",
+      "backend/db/index.ts",
+      "backend/logger.ts",
+      "backend/src/app.ts"
+    ],
+    "backend/tests/auth.test.ts": [
+      "backend/tests/helpers/api.ts"
+    ],
+    "backend/tests/deck-card.test.ts": [
+      "backend/tests/helpers/api.ts"
+    ],
+    "backend/tests/helpers/api.ts": [
+      "backend/db/index.ts",
+      "backend/src/app.ts"
+    ],
+    "backend/tests/setup/env.ts": [],
+    "backend/tests/setup/global-setup.ts": [],
+    "backend/tests/shared-schemas.test.ts": [],
+    "backend/tsconfig.json": [],
+    "backend/vitest.config.mts": [],
+    "frontend/.env.production": [],
+    "frontend/AGENTS.md": [],
+    "frontend/CLAUDE.md": [],
+    "frontend/README.md": [],
+    "frontend/app/decks/[id]/loading.tsx": [
+      "frontend/components/app-sidebar.tsx",
+      "frontend/components/ui/skeleton.tsx"
+    ],
+    "frontend/app/decks/[id]/page.tsx": [
+      "frontend/components/app-sidebar.tsx",
+      "frontend/components/flashcard-item.tsx",
+      "frontend/components/ui/badge.tsx",
+      "frontend/components/ui/button.tsx",
+      "frontend/context/auth-context.tsx",
+      "frontend/hooks/use-cards.ts",
+      "frontend/hooks/use-deck.ts",
+      "frontend/hooks/use-toast.ts",
+      "frontend/lib/query-keys.ts",
+      "frontend/lib/types.ts",
+      "frontend/services/ai.service.ts"
+    ],
+    "frontend/app/decks/loading.tsx": [
+      "frontend/components/app-sidebar.tsx",
+      "frontend/components/ui/skeleton.tsx"
+    ],
+    "frontend/app/decks/new/page.tsx": [
+      "frontend/components/app-sidebar.tsx",
+      "frontend/components/ui/button.tsx",
+      "frontend/components/ui/card.tsx",
+      "frontend/components/ui/field.tsx",
+      "frontend/components/ui/input.tsx",
+      "frontend/components/ui/textarea.tsx",
+      "frontend/context/auth-context.tsx",
+      "frontend/hooks/use-decks.ts",
+      "frontend/hooks/use-toast.ts"
+    ],
+    "frontend/app/decks/page.tsx": [
+      "frontend/components/app-sidebar.tsx",
+      "frontend/components/deck-card.tsx",
+      "frontend/components/ui/button.tsx",
+      "frontend/components/ui/input.tsx",
+      "frontend/context/auth-context.tsx",
+      "frontend/hooks/use-decks.ts",
+      "frontend/lib/types.ts"
+    ],
+    "frontend/app/forgot-password/page.tsx": [
+      "frontend/components/ui/button.tsx",
+      "frontend/components/ui/card.tsx",
+      "frontend/components/ui/field.tsx",
+      "frontend/components/ui/input.tsx"
+    ],
+    "frontend/app/globals.css": [],
+    "frontend/app/layout.tsx": [
+      "frontend/app/globals.css",
+      "frontend/components/query-provider.tsx",
+      "frontend/components/theme-provider.tsx",
+      "frontend/context/auth-context.tsx"
+    ],
+    "frontend/app/loading.tsx": [],
+    "frontend/app/login/page.tsx": [
+      "frontend/components/demo-account-card.tsx",
+      "frontend/components/ui/button.tsx",
+      "frontend/components/ui/card.tsx",
+      "frontend/components/ui/checkbox.tsx",
+      "frontend/components/ui/field.tsx",
+      "frontend/components/ui/input.tsx",
+      "frontend/components/ui/label.tsx",
+      "frontend/context/auth-context.tsx",
+      "frontend/hooks/use-toast.ts"
+    ],
+    "frontend/app/page.tsx": [
+      "frontend/components/app-sidebar.tsx",
+      "frontend/components/deck-card.tsx",
+      "frontend/components/header.tsx",
+      "frontend/components/streak-calendar.tsx",
+      "frontend/components/ui/button.tsx",
+      "frontend/components/user-profile-card.tsx",
+      "frontend/context/auth-context.tsx",
+      "frontend/hooks/use-decks.ts",
+      "frontend/hooks/use-study-stats.ts",
+      "frontend/hooks/use-user.ts",
+      "frontend/lib/types.ts"
+    ],
+    "frontend/app/privacy/page.tsx": [
+      "frontend/components/ui/button.tsx"
+    ],
+    "frontend/app/register/page.tsx": [
+      "frontend/components/ui/button.tsx",
+      "frontend/components/ui/card.tsx",
+      "frontend/components/ui/checkbox.tsx",
+      "frontend/components/ui/field.tsx",
+      "frontend/components/ui/input.tsx",
+      "frontend/components/ui/label.tsx",
+      "frontend/context/auth-context.tsx",
+      "frontend/hooks/use-toast.ts"
+    ],
+    "frontend/app/settings/page.tsx": [
+      "frontend/components/app-sidebar.tsx",
+      "frontend/components/ui/avatar.tsx",
+      "frontend/components/ui/button.tsx",
+      "frontend/components/ui/card.tsx",
+      "frontend/components/ui/field.tsx",
+      "frontend/components/ui/input.tsx",
+      "frontend/components/ui/label.tsx",
+      "frontend/components/ui/separator.tsx",
+      "frontend/components/ui/skeleton.tsx",
+      "frontend/components/ui/switch.tsx",
+      "frontend/context/auth-context.tsx",
+      "frontend/hooks/use-user.ts"
+    ],
+    "frontend/app/study/[id]/loading.tsx": [
+      "frontend/components/ui/skeleton.tsx"
+    ],
+    "frontend/app/study/[id]/page.tsx": [
+      "frontend/components/study-card.tsx",
+      "frontend/components/study-controls.tsx",
+      "frontend/components/ui/button.tsx",
+      "frontend/components/ui/card.tsx",
+      "frontend/components/ui/progress.tsx",
+      "frontend/context/auth-context.tsx",
+      "frontend/hooks/use-cards.ts",
+      "frontend/hooks/use-deck.ts",
+      "frontend/lib/types.ts",
+      "frontend/services/session.service.ts"
+    ],
+    "frontend/app/study/loading.tsx": [
+      "frontend/components/app-sidebar.tsx",
+      "frontend/components/ui/skeleton.tsx"
+    ],
+    "frontend/app/study/page.tsx": [
+      "frontend/components/app-sidebar.tsx",
+      "frontend/components/ui/badge.tsx",
+      "frontend/components/ui/button.tsx",
+      "frontend/components/ui/card.tsx",
+      "frontend/context/auth-context.tsx",
+      "frontend/hooks/use-decks.ts",
+      "frontend/hooks/use-study-stats.ts",
+      "frontend/lib/types.ts"
+    ],
+    "frontend/app/terms/page.tsx": [
+      "frontend/components/ui/button.tsx"
+    ],
+    "frontend/components.json": [],
+    "frontend/components/add-card-dialog.tsx": [
+      "frontend/components/ui/button.tsx",
+      "frontend/components/ui/dialog.tsx",
+      "frontend/components/ui/field.tsx",
+      "frontend/components/ui/input.tsx",
+      "frontend/components/ui/label.tsx",
+      "frontend/components/ui/select.tsx",
+      "frontend/components/ui/textarea.tsx"
+    ],
+    "frontend/components/ai-input-box.tsx": [
+      "frontend/components/ui/button.tsx",
+      "frontend/components/ui/card.tsx",
+      "frontend/components/ui/label.tsx",
+      "frontend/components/ui/textarea.tsx"
+    ],
+    "frontend/components/app-sidebar.tsx": [
+      "frontend/components/ui/button.tsx",
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/deck-card.tsx": [
+      "frontend/components/ui/badge.tsx",
+      "frontend/components/ui/button.tsx",
+      "frontend/components/ui/card.tsx",
+      "frontend/components/ui/dropdown-menu.tsx",
+      "frontend/lib/types.ts"
+    ],
+    "frontend/components/demo-account-card.tsx": [
+      "frontend/components/ui/button.tsx",
+      "frontend/components/ui/card.tsx",
+      "frontend/components/ui/tooltip.tsx"
+    ],
+    "frontend/components/edit-card-dialog.tsx": [
+      "frontend/components/ui/button.tsx",
+      "frontend/components/ui/dialog.tsx",
+      "frontend/components/ui/field.tsx",
+      "frontend/components/ui/select.tsx",
+      "frontend/components/ui/textarea.tsx",
+      "frontend/lib/types.ts"
+    ],
+    "frontend/components/flashcard-item.tsx": [
+      "frontend/components/ui/badge.tsx",
+      "frontend/components/ui/button.tsx",
+      "frontend/components/ui/card.tsx",
+      "frontend/lib/types.ts"
+    ],
+    "frontend/components/header.tsx": [
+      "frontend/components/ui/button.tsx",
+      "frontend/components/ui/input.tsx"
+    ],
+    "frontend/components/protected-route.tsx": [
+      "frontend/context/auth-context.tsx"
+    ],
+    "frontend/components/query-provider.tsx": [
+      "frontend/lib/query-client.ts"
+    ],
+    "frontend/components/streak-calendar.tsx": [
+      "frontend/components/ui/card.tsx",
+      "frontend/lib/types.ts",
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/study-card.tsx": [
+      "frontend/lib/types.ts",
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/study-controls.tsx": [
+      "frontend/components/ui/button.tsx"
+    ],
+    "frontend/components/theme-provider.tsx": [],
+    "frontend/components/ui/accordion.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/alert-dialog.tsx": [
+      "frontend/components/ui/button.tsx",
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/alert.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/aspect-ratio.tsx": [],
+    "frontend/components/ui/avatar.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/badge.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/breadcrumb.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/button-group.tsx": [
+      "frontend/components/ui/separator.tsx",
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/button.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/calendar.tsx": [
+      "frontend/components/ui/button.tsx",
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/card.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/carousel.tsx": [
+      "frontend/components/ui/button.tsx",
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/chart.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/checkbox.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/collapsible.tsx": [],
+    "frontend/components/ui/command.tsx": [
+      "frontend/components/ui/dialog.tsx",
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/context-menu.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/dialog.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/drawer.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/dropdown-menu.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/empty.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/field.tsx": [
+      "frontend/components/ui/label.tsx",
+      "frontend/components/ui/separator.tsx",
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/form.tsx": [
+      "frontend/components/ui/label.tsx",
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/hover-card.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/input-group.tsx": [
+      "frontend/components/ui/button.tsx",
+      "frontend/components/ui/input.tsx",
+      "frontend/components/ui/textarea.tsx",
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/input-otp.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/input.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/item.tsx": [
+      "frontend/components/ui/separator.tsx",
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/kbd.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/label.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/menubar.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/navigation-menu.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/pagination.tsx": [
+      "frontend/components/ui/button.tsx",
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/popover.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/progress.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/radio-group.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/resizable.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/scroll-area.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/select.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/separator.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/sheet.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/sidebar.tsx": [
+      "frontend/components/ui/button.tsx",
+      "frontend/components/ui/input.tsx",
+      "frontend/components/ui/separator.tsx",
+      "frontend/components/ui/sheet.tsx",
+      "frontend/components/ui/skeleton.tsx",
+      "frontend/components/ui/tooltip.tsx",
+      "frontend/hooks/use-mobile.ts",
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/skeleton.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/slider.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/sonner.tsx": [],
+    "frontend/components/ui/spinner.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/switch.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/table.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/tabs.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/textarea.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/toast.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/toaster.tsx": [
+      "frontend/components/ui/toast.tsx",
+      "frontend/hooks/use-toast.ts"
+    ],
+    "frontend/components/ui/toggle-group.tsx": [
+      "frontend/components/ui/toggle.tsx",
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/toggle.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/tooltip.tsx": [
+      "frontend/lib/utils.ts"
+    ],
+    "frontend/components/ui/use-mobile.tsx": [],
+    "frontend/components/ui/use-toast.ts": [
+      "frontend/components/ui/toast.tsx"
+    ],
+    "frontend/components/user-profile-card.tsx": [
+      "frontend/components/ui/avatar.tsx",
+      "frontend/components/ui/button.tsx",
+      "frontend/components/ui/card.tsx",
+      "frontend/components/ui/separator.tsx",
+      "frontend/lib/types.ts"
+    ],
+    "frontend/context/auth-context.tsx": [
+      "frontend/lib/api-client.ts",
+      "frontend/services/auth.service.ts"
+    ],
+    "frontend/eslint.config.mjs": [],
+    "frontend/hooks/use-cards.ts": [
+      "frontend/lib/query-keys.ts",
+      "frontend/lib/types.ts",
+      "frontend/services/card.service.ts"
+    ],
+    "frontend/hooks/use-deck.ts": [
+      "frontend/lib/query-keys.ts",
+      "frontend/services/deck.service.ts"
+    ],
+    "frontend/hooks/use-decks.ts": [
+      "frontend/lib/query-keys.ts",
+      "frontend/lib/types.ts",
+      "frontend/services/deck.service.ts"
+    ],
+    "frontend/hooks/use-mobile.ts": [],
+    "frontend/hooks/use-study-stats.ts": [
+      "frontend/lib/query-keys.ts",
+      "frontend/services/session.service.ts"
+    ],
+    "frontend/hooks/use-toast.ts": [
+      "frontend/components/ui/toast.tsx"
+    ],
+    "frontend/hooks/use-user.ts": [
+      "frontend/context/auth-context.tsx",
+      "frontend/lib/query-keys.ts",
+      "frontend/services/user.service.ts"
+    ],
+    "frontend/lib/api-client.ts": [],
+    "frontend/lib/error-handler.ts": [],
+    "frontend/lib/query-client.ts": [],
+    "frontend/lib/query-keys.ts": [],
+    "frontend/lib/shared/schemas.ts": [],
+    "frontend/lib/types.ts": [],
+    "frontend/lib/utils.ts": [],
+    "frontend/next-env.d.ts": [],
+    "frontend/next.config.ts": [],
+    "frontend/package.json": [],
+    "frontend/postcss.config.mjs": [],
+    "frontend/proxy.ts": [],
+    "frontend/react_error.html": [],
+    "frontend/services/ai.service.ts": [
+      "frontend/lib/api-client.ts"
+    ],
+    "frontend/services/auth.service.ts": [
+      "frontend/lib/api-client.ts",
+      "frontend/lib/shared/schemas.ts"
+    ],
+    "frontend/services/card.service.ts": [
+      "frontend/lib/api-client.ts",
+      "frontend/lib/error-handler.ts",
+      "frontend/lib/types.ts"
+    ],
+    "frontend/services/deck.service.ts": [
+      "frontend/lib/api-client.ts",
+      "frontend/lib/error-handler.ts",
+      "frontend/lib/types.ts"
+    ],
+    "frontend/services/session.service.ts": [
+      "frontend/lib/api-client.ts",
+      "frontend/lib/error-handler.ts"
+    ],
+    "frontend/services/user.service.ts": [
+      "frontend/context/auth-context.tsx",
+      "frontend/lib/api-client.ts",
+      "frontend/lib/error-handler.ts"
+    ],
+    "frontend/styles/globals.css": [],
+    "frontend/tsconfig.json": [],
+    "frontend/tsconfig.tsbuildinfo": [],
+    "package.json": [],
+    "scripts/sync-shared.mjs": [],
+    "shared/schemas.ts": [],
+    "start-demo.bat": [],
+    "start-demo.ps1": [],
+    "stop-demo.bat": [],
+    "stop-demo.ps1": [],
+    "test-demo.ps1": [],
+    "vercel.json": [],
+    "walkthrough.md": []
+  }
+}

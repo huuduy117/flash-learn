@@ -1,0 +1,935 @@
+{
+  "projectRoot": "D:/backup data/project X",
+  "files": [
+    {
+      "path": ".claude/memory/db-connection-failure.md",
+      "language": "markdown",
+      "fileCategory": "docs"
+    },
+    {
+      "path": ".cursor/plans/frontend_performance_optimization_f3486660.plan.md",
+      "language": "markdown",
+      "fileCategory": "docs"
+    },
+    {
+      "path": "DEMO_INSTRUCTIONS.md",
+      "language": "markdown",
+      "fileCategory": "docs"
+    },
+    {
+      "path": "README.md",
+      "language": "markdown",
+      "fileCategory": "docs"
+    },
+    {
+      "path": "README_DEMO.md",
+      "language": "markdown",
+      "fileCategory": "docs"
+    },
+    {
+      "path": "SETUP_GUIDE.md",
+      "language": "markdown",
+      "fileCategory": "docs"
+    },
+    {
+      "path": "backend/.env.example",
+      "language": "config",
+      "fileCategory": "config"
+    },
+    {
+      "path": "backend/auth/cookies.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/auth/tokens.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/config.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/controllers/ai.controller.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/controllers/auth.controller.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/controllers/card.controller.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/controllers/deck.controller.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/controllers/session.controller.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/controllers/user.controller.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/db/index.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/db/queries.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/db/refresh-tokens.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/db/schema.sql",
+      "language": "sql",
+      "fileCategory": "data"
+    },
+    {
+      "path": "backend/logger.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/middleware/auth.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/middleware/originGuard.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/middleware/rateLimit.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/middleware/validate.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/migrate-data.js",
+      "language": "javascript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/migrate-supabase-to-laragon-mysql.sql",
+      "language": "sql",
+      "fileCategory": "data"
+    },
+    {
+      "path": "backend/migrate-supabase-to-laragon.sql",
+      "language": "sql",
+      "fileCategory": "data"
+    },
+    {
+      "path": "backend/migrate.config.js",
+      "language": "javascript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/migrations/1792593171335_initial-schema.js",
+      "language": "javascript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/migrations/1794740000000_auth-hardening-and-interval-days.js",
+      "language": "javascript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/package.json",
+      "language": "json",
+      "fileCategory": "config"
+    },
+    {
+      "path": "backend/routes/ai.routes.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/routes/auth.routes.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/routes/card.routes.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/routes/deck.routes.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/routes/session.routes.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/routes/user.routes.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/shared/schemas.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/src/app.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/src/index.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/tests/auth.test.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/tests/deck-card.test.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/tests/helpers/api.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/tests/setup/env.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/tests/setup/global-setup.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/tests/shared-schemas.test.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "backend/tsconfig.json",
+      "language": "json",
+      "fileCategory": "config"
+    },
+    {
+      "path": "backend/vitest.config.mts",
+      "language": "mts",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/.env.production",
+      "language": "config",
+      "fileCategory": "config"
+    },
+    {
+      "path": "frontend/AGENTS.md",
+      "language": "markdown",
+      "fileCategory": "docs"
+    },
+    {
+      "path": "frontend/CLAUDE.md",
+      "language": "markdown",
+      "fileCategory": "docs"
+    },
+    {
+      "path": "frontend/README.md",
+      "language": "markdown",
+      "fileCategory": "docs"
+    },
+    {
+      "path": "frontend/app/decks/[id]/loading.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/app/decks/[id]/page.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/app/decks/loading.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/app/decks/new/page.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/app/decks/page.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/app/forgot-password/page.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/app/globals.css",
+      "language": "css",
+      "fileCategory": "markup"
+    },
+    {
+      "path": "frontend/app/layout.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/app/loading.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/app/login/page.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/app/page.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/app/privacy/page.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/app/register/page.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/app/settings/page.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/app/study/[id]/loading.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/app/study/[id]/page.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/app/study/loading.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/app/study/page.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/app/terms/page.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components.json",
+      "language": "json",
+      "fileCategory": "config"
+    },
+    {
+      "path": "frontend/components/add-card-dialog.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ai-input-box.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/app-sidebar.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/deck-card.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/demo-account-card.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/edit-card-dialog.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/flashcard-item.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/header.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/protected-route.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/query-provider.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/streak-calendar.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/study-card.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/study-controls.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/theme-provider.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/accordion.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/alert-dialog.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/alert.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/aspect-ratio.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/avatar.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/badge.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/breadcrumb.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/button-group.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/button.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/calendar.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/card.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/carousel.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/chart.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/checkbox.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/collapsible.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/command.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/context-menu.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/dialog.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/drawer.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/dropdown-menu.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/empty.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/field.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/form.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/hover-card.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/input-group.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/input-otp.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/input.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/item.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/kbd.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/label.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/menubar.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/navigation-menu.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/pagination.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/popover.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/progress.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/radio-group.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/resizable.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/scroll-area.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/select.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/separator.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/sheet.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/sidebar.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/skeleton.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/slider.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/sonner.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/spinner.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/switch.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/table.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/tabs.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/textarea.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/toast.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/toaster.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/toggle-group.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/toggle.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/tooltip.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/use-mobile.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/ui/use-toast.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/components/user-profile-card.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/context/auth-context.tsx",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/eslint.config.mjs",
+      "language": "javascript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/hooks/use-cards.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/hooks/use-deck.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/hooks/use-decks.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/hooks/use-mobile.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/hooks/use-study-stats.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/hooks/use-toast.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/hooks/use-user.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/lib/api-client.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/lib/error-handler.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/lib/query-client.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/lib/query-keys.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/lib/shared/schemas.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/lib/types.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/lib/utils.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/next-env.d.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/next.config.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/package.json",
+      "language": "json",
+      "fileCategory": "config"
+    },
+    {
+      "path": "frontend/postcss.config.mjs",
+      "language": "javascript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/proxy.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/react_error.html",
+      "language": "html",
+      "fileCategory": "markup"
+    },
+    {
+      "path": "frontend/services/ai.service.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/services/auth.service.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/services/card.service.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/services/deck.service.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/services/session.service.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/services/user.service.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "frontend/styles/globals.css",
+      "language": "css",
+      "fileCategory": "markup"
+    },
+    {
+      "path": "frontend/tsconfig.json",
+      "language": "json",
+      "fileCategory": "config"
+    },
+    {
+      "path": "frontend/tsconfig.tsbuildinfo",
+      "language": "tsbuildinfo",
+      "fileCategory": "code"
+    },
+    {
+      "path": "package.json",
+      "language": "json",
+      "fileCategory": "config"
+    },
+    {
+      "path": "scripts/sync-shared.mjs",
+      "language": "javascript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "shared/schemas.ts",
+      "language": "typescript",
+      "fileCategory": "code"
+    },
+    {
+      "path": "start-demo.bat",
+      "language": "batch",
+      "fileCategory": "script"
+    },
+    {
+      "path": "start-demo.ps1",
+      "language": "powershell",
+      "fileCategory": "script"
+    },
+    {
+      "path": "stop-demo.bat",
+      "language": "batch",
+      "fileCategory": "script"
+    },
+    {
+      "path": "stop-demo.ps1",
+      "language": "powershell",
+      "fileCategory": "script"
+    },
+    {
+      "path": "test-demo.ps1",
+      "language": "powershell",
+      "fileCategory": "script"
+    },
+    {
+      "path": "vercel.json",
+      "language": "json",
+      "fileCategory": "config"
+    },
+    {
+      "path": "walkthrough.md",
+      "language": "markdown",
+      "fileCategory": "docs"
+    }
+  ]
+}

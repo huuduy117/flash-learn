@@ -1,0 +1,16 @@
+import fs from 'node:fs';
+import path from 'node:path';
+const projectRoot = 'D:/backup data/project X';
+const UA = path.join(projectRoot, '.ua/tmp/');
+const scan = JSON.parse(fs.readFileSync(UA + 'ua-scan-files.json', 'utf8'));
+const imp = JSON.parse(fs.readFileSync(UA + 'ua-import-map-output.json', 'utf8'));
+console.log('scan files:', scan.files.length);
+console.log('importMap keys:', Object.keys(imp.importMap).length);
+const scanPaths = new Set(scan.files.map(f => f.path));
+const impPaths = new Set(Object.keys(imp.importMap));
+let missing = [...scanPaths].filter(p => !impPaths.has(p));
+let extra = [...impPaths].filter(p => !scanPaths.has(p));
+console.log('missing from importMap:', missing.length, missing.slice(0,5));
+console.log('extra in importMap:', extra.length, extra.slice(0,5));
+console.log('stats byCategory:', JSON.stringify(scan.stats.byCategory));
+console.log('byLanguage keys:', Object.keys(scan.stats.byLanguage).sort());

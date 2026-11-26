@@ -1,5 +1,8 @@
-import axios, { AxiosInstance } from "axios";
-import { authService } from "@/services/auth.service";
+import axios, {
+  AxiosError,
+  AxiosInstance,
+  InternalAxiosRequestConfig,
+} from "axios";
 
 /**
  * Centralized API client.
@@ -7,56 +10,98 @@ import { authService } from "@/services/auth.service";
  * NEXT_PUBLIC_API_URL = backend origin WITHOUT /api
  *   e.g. https://project-x-te8o.onrender.com
  *
- * Service calls should include route prefixes explicitly (e.g. /auth/signin).
+ * Auth is cookie-based (httpOnly), so every request sends credentials and no
+ * JavaScript ever reads a token. When the 15-minute access token expires, a
+ * single refresh call is made and the original request is replayed.
  */
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL;
 const API_URL = API_BASE;
 
-// Create axios instance
+export const SESSION_EXPIRED_EVENT = "flashlearn:session-expired";
+
+const AUTH_ENDPOINTS_WITHOUT_RETRY = [
+  "/api/auth/refresh",
+  "/api/auth/signin",
+  "/api/auth/signup",
+  "/api/auth/logout",
+];
+
 export const apiClient: AxiosInstance = axios.create({
   baseURL: API_URL,
+  withCredentials: true,
   headers: {
     "Content-Type": "application/json",
   },
   timeout: 30000, // handle Render cold start
 });
 
-// Attach auth token
-apiClient.interceptors.request.use(
-  (config) => {
-    if (typeof window !== "undefined") {
-      const token = localStorage.getItem("token");
-      if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
-      }
-    }
-    return config;
-  },
-  (error) => Promise.reject(error),
-);
+type RetriableConfig = InternalAxiosRequestConfig & { _retry?: boolean };
 
-// Global error handler
+let refreshPromise: Promise<void> | null = null;
+
+/**
+ * Single-flight refresh: N parallel 401s trigger exactly one refresh request.
+ * Uses a bare axios call so it cannot recurse through this interceptor.
+ */
+const refreshSession = (): Promise<void> => {
+  if (!refreshPromise) {
+    refreshPromise = axios
+      .post(`${API_URL}/api/auth/refresh`, null, { withCredentials: true })
+      .then(() => undefined)
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+};
+
+export const notifySessionExpired = (): void => {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
+};
+
 apiClient.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error: AxiosError) => {
     const status = error.response?.status;
-    const method = error.config?.method?.toUpperCase();
-    const url = error.config?.url || "unknown";
+    const config = error.config as RetriableConfig | undefined;
+    const url = config?.url || "unknown";
+    const method = config?.method?.toUpperCase();
 
-    console.error(
-      `[api-client] Request failed: ${method} ${url} → ${status || "NETWORK_ERROR"}`,
-      error.message
-    );
+    // 401 is part of the normal flow (anonymous profile probe, expired access
+    // token) and is handled below; only surface unexpected failures.
+    if (status !== 401) {
+      console.error(
+        `[api-client] Request failed: ${method} ${url} → ${status || "NETWORK_ERROR"}`,
+        error.message,
+      );
+    }
 
-    // Auto logout if unauthorized
-    if (status === 401 && typeof window !== "undefined") {
-      authService.logout();
-      // App routing components observe auth state and will redirect naturally without hard reloading
+    if (status === 401 && config && typeof window !== "undefined") {
+      const isAuthEndpoint = AUTH_ENDPOINTS_WITHOUT_RETRY.some((endpoint) =>
+        url.startsWith(endpoint),
+      );
+
+      if (!isAuthEndpoint && !config._retry) {
+        config._retry = true;
+        try {
+          await refreshSession();
+          return apiClient.request(config);
+        } catch {
+          notifySessionExpired();
+          return Promise.reject(error);
+        }
+      }
+
+      // Retried once already and still unauthorized -> session is gone.
+      if (!isAuthEndpoint && config._retry) {
+        notifySessionExpired();
+      }
     }
 
     return Promise.reject(error);
-  }
+  },
 );
 
 export default apiClient;

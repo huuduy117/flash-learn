@@ -1,16 +1,18 @@
 import express from "express";
 import { generateCards } from "../controllers/ai.controller";
 import { authMiddleware } from "../middleware/auth";
-import { createRateLimiter } from "../middleware/rate-limit";
+import { aiLimiter } from "../middleware/rateLimit";
+import { validateBody } from "../middleware/validate";
+import { aiGenerateSchema } from "../shared/schemas";
 
 const router = express.Router();
 
-const aiRateLimiter = createRateLimiter({
-  windowMs: 60_000,
-  max: 10,
-  message: "Too many AI requests. Please wait a minute and try again.",
-});
-
-router.post("/generate", authMiddleware, aiRateLimiter, generateCards);
+router.post(
+  "/generate",
+  authMiddleware,
+  aiLimiter,
+  validateBody(aiGenerateSchema),
+  generateCards,
+);
 
 export default router;

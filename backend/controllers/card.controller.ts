@@ -11,7 +11,7 @@ import {
   updateCardReview,
   getDeckById,
 } from "../db/queries";
-import { normalizeCardState, normalizeRating } from "../services/srs.service";
+import { normalizeCardState } from "../services/srs.service";
 import {
   normalizeCardMetadata,
   normalizeCardType,
@@ -19,15 +19,20 @@ import {
   normalizeOptionalText,
 } from "../services/content.service";
 import { getSupabaseClient } from "./user.controller";
+import { logger } from "../logger";
+import type {
+  CreateCardInput,
+  UpdateCardInput,
+  ReviewCardInput,
+} from "../shared/schemas";
 
-const mapDifficulty = (difficulty: any): "easy" | "medium" | "hard" => {
-  if (difficulty === "easy" || difficulty === "medium" || difficulty === "hard") {
-    return difficulty;
-  }
-  return "medium";
-};
+const DIFFICULTIES = ["easy", "medium", "hard"] as const;
+type Difficulty = (typeof DIFFICULTIES)[number];
 
-const mapCardRow = (c: any) => ({
+const mapDifficulty = (value: unknown): Difficulty =>
+  DIFFICULTIES.includes(value as Difficulty) ? (value as Difficulty) : "medium";
+
+const mapCard = (c: any) => ({
   id: String(c.id),
   deckId: String(c.deck_id),
   front: c.front,
@@ -40,9 +45,7 @@ const mapCardRow = (c: any) => ({
   metadata: normalizeCardMetadata(c.metadata),
   difficulty: mapDifficulty(c.difficulty),
   repetitions: Number(c.repetitions ?? 0),
-  easeFactor: Number.isFinite(parseFloat(c.ease_factor))
-    ? parseFloat(c.ease_factor)
-    : 2.5,
+  easeFactor: c.ease_factor != null ? parseFloat(String(c.ease_factor)) : 2.5,
   intervalDays: Number(c.interval_days ?? 0),
   lapses: Number(c.lapses ?? 0),
   state: normalizeCardState(c.state),
@@ -55,7 +58,7 @@ export const createCardController = async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.userId;
     if (!userId) {
-      return res.status(401).json({ message: "Unauthorized" });
+      return res.status(401).json({ message: "Unauthorized", code: "NO_TOKEN" });
     }
 
     const {
@@ -69,16 +72,11 @@ export const createCardController = async (req: AuthRequest, res: Response) => {
       imageUrl,
       audioUrl,
       metadata,
-    } = req.body;
+    } = req.body as CreateCardInput;
 
-    if (!deckId || !front || !back) {
-      return res.status(400).json({ message: "Missing required fields" });
-    }
-
-    // Verify deck ownership
     const deck = await getDeckById(deckId);
     if (!deck || deck.user_id !== userId) {
-      return res.status(403).json({ message: "Forbidden" });
+      return res.status(403).json({ message: "Forbidden", code: "FORBIDDEN" });
     }
 
     const defaultCardType =
@@ -90,54 +88,30 @@ export const createCardController = async (req: AuthRequest, res: Response) => {
     const resolvedAudioUrl = normalizeOptionalText(audioUrl, 1000);
     const resolvedMetadata = normalizeCardMetadata(metadata);
 
-    const result = await createCard(
-      deckId,
-      front,
-      back,
-      difficulty || "medium",
-      {
-        cardType: resolvedCardType,
-        hint: resolvedHint,
-        explanation: resolvedExplanation,
-        imageUrl: resolvedImageUrl,
-        audioUrl: resolvedAudioUrl,
-        metadata: resolvedMetadata,
-      },
-    );
-    const cardId = (result as any).insertId;
+    const result = await createCard(deckId, front, back, difficulty, {
+      cardType: resolvedCardType,
+      hint: resolvedHint,
+      explanation: resolvedExplanation,
+      imageUrl: resolvedImageUrl,
+      audioUrl: resolvedAudioUrl,
+      metadata: resolvedMetadata,
+    });
+    const createdCard = await getCardById(result.insertId);
 
-    // Get the created card to return full data
-    const createdCard = await getCardById(cardId);
+    logger.info(
+      { userId, deckId, cardId: result.insertId },
+      "card_created",
+    );
 
     return res.status(201).json({
       message: "Card created successfully",
-      card: createdCard
-        ? mapCardRow(createdCard)
-        : {
-            id: String(cardId),
-            deckId: String(deckId),
-            front,
-            back,
-            cardType: resolvedCardType,
-            hint: resolvedHint,
-            explanation: resolvedExplanation,
-            imageUrl: resolvedImageUrl,
-            audioUrl: resolvedAudioUrl,
-            metadata: resolvedMetadata,
-            difficulty: mapDifficulty(difficulty),
-            repetitions: 0,
-            easeFactor: 2.5,
-            intervalDays: 0,
-            lapses: 0,
-            state: "new" as const,
-            lastReviewed: null,
-            nextReview: new Date(),
-            createdAt: new Date(),
-          },
+      card: mapCard(createdCard),
     });
   } catch (error) {
-    console.error("Create card error:", error);
-    return res.status(500).json({ message: "Failed to create card", error });
+    logger.error({ err: error, userId: req.userId }, "create_card_failed");
+    return res
+      .status(500)
+      .json({ message: "Failed to create card", code: "CREATE_CARD_FAILED" });
   }
 };
 
@@ -145,30 +119,27 @@ export const getCards = async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.userId;
     if (!userId) {
-      return res.status(401).json({ message: "Unauthorized" });
+      return res.status(401).json({ message: "Unauthorized", code: "NO_TOKEN" });
     }
 
-    const deckId = parseInt(req.params.deckId as string, 10);
-    if (isNaN(deckId) || deckId <= 0) {
-      return res.status(400).json({ message: "Invalid deck ID" });
-    }
+    const deckId = Number(req.params.deckId);
 
-    // Verify deck ownership
     const deck = await getDeckById(deckId);
     if (!deck || deck.user_id !== userId) {
-      return res.status(403).json({ message: "Forbidden" });
+      return res.status(403).json({ message: "Forbidden", code: "FORBIDDEN" });
     }
 
     const cards = await getCardsByDeckId(deckId);
-    const mappedCards = (cards as any[]).map(mapCardRow);
 
     return res.json({
       message: "Cards retrieved successfully",
-      cards: mappedCards,
+      cards: (cards as any[]).map(mapCard),
     });
   } catch (error) {
-    console.error("Get cards error:", error);
-    return res.status(500).json({ message: "Failed to get cards", error });
+    logger.error({ err: error, deckId: req.params.deckId }, "get_cards_failed");
+    return res
+      .status(500)
+      .json({ message: "Failed to get cards", code: "GET_CARDS_FAILED" });
   }
 };
 
@@ -176,30 +147,30 @@ export const getDueCards = async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.userId;
     if (!userId) {
-      return res.status(401).json({ message: "Unauthorized" });
+      return res.status(401).json({ message: "Unauthorized", code: "NO_TOKEN" });
     }
 
-    const deckId = parseInt(req.params.deckId as string, 10);
-    if (isNaN(deckId) || deckId <= 0) {
-      return res.status(400).json({ message: "Invalid deck ID" });
-    }
+    const deckId = Number(req.params.deckId);
 
-    // Verify deck ownership
     const deck = await getDeckById(deckId);
     if (!deck || deck.user_id !== userId) {
-      return res.status(403).json({ message: "Forbidden" });
+      return res.status(403).json({ message: "Forbidden", code: "FORBIDDEN" });
     }
 
     const cards = await getDueCardsByDeckId(deckId);
-    const mappedCards = (cards as any[]).map(mapCardRow);
 
     return res.json({
       message: "Due cards retrieved successfully",
-      cards: mappedCards,
+      cards: (cards as any[]).map(mapCard),
     });
   } catch (error) {
-    console.error("Get due cards error:", error);
-    return res.status(500).json({ message: "Failed to get due cards", error });
+    logger.error(
+      { err: error, deckId: req.params.deckId },
+      "get_due_cards_failed",
+    );
+    return res
+      .status(500)
+      .json({ message: "Failed to get due cards", code: "GET_DUE_CARDS_FAILED" });
   }
 };
 
@@ -207,7 +178,7 @@ export const getTodayDueCards = async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.userId;
     if (!userId) {
-      return res.status(401).json({ message: "Unauthorized" });
+      return res.status(401).json({ message: "Unauthorized", code: "NO_TOKEN" });
     }
 
     const rawLimit = Number(req.query.limit);
@@ -218,7 +189,7 @@ export const getTodayDueCards = async (req: AuthRequest, res: Response) => {
 
     const rows = await getAllDueCardsByUserId(userId, limit);
     const cards = (rows as any[]).map((c) => ({
-      ...mapCardRow(c),
+      ...mapCard(c),
       deckName: c.deck_name || "",
       deckType: normalizeDeckType(c.deck_type),
       sourceLang: c.source_lang || null,
@@ -231,51 +202,50 @@ export const getTodayDueCards = async (req: AuthRequest, res: Response) => {
       totalDue: cards.length,
     });
   } catch (error) {
-    console.error("Get today due cards error:", error);
+    logger.error({ err: error, userId: req.userId }, "get_today_due_cards_failed");
     return res
       .status(500)
-      .json({ message: "Failed to get today's due cards", error });
+      .json({ message: "Failed to get today's due cards", code: "GET_TODAY_DUE_FAILED" });
   }
 };
 
 export const getCard = async (req: AuthRequest, res: Response) => {
   try {
-    const id = parseInt(req.params.id as string, 10);
+    const id = Number(req.params.id);
     const userId = req.userId;
 
     if (!userId) {
-      return res.status(401).json({ message: "Unauthorized" });
-    }
-
-    if (isNaN(id) || id <= 0) {
-      return res.status(400).json({ message: "Invalid card ID" });
+      return res.status(401).json({ message: "Unauthorized", code: "NO_TOKEN" });
     }
 
     const card = await getCardById(id);
 
     if (!card) {
-      return res.status(404).json({ message: "Card not found" });
+      return res
+        .status(404)
+        .json({ message: "Card not found", code: "CARD_NOT_FOUND" });
     }
 
-    // Verify deck ownership
     const deck = await getDeckById(card.deck_id);
     if (!deck || deck.user_id !== userId) {
-      return res.status(403).json({ message: "Forbidden" });
+      return res.status(403).json({ message: "Forbidden", code: "FORBIDDEN" });
     }
 
     return res.json({
       message: "Card retrieved successfully",
-      card: mapCardRow(card),
+      card: mapCard(card),
     });
   } catch (error) {
-    console.error("Get card error:", error);
-    return res.status(500).json({ message: "Failed to get card", error });
+    logger.error({ err: error, cardId: req.params.id }, "get_card_failed");
+    return res
+      .status(500)
+      .json({ message: "Failed to get card", code: "GET_CARD_FAILED" });
   }
 };
 
 export const updateCardController = async (req: AuthRequest, res: Response) => {
   try {
-    const id = parseInt(req.params.id as string, 10);
+    const id = Number(req.params.id);
     const userId = req.userId;
     const {
       front,
@@ -287,30 +257,23 @@ export const updateCardController = async (req: AuthRequest, res: Response) => {
       imageUrl,
       audioUrl,
       metadata,
-    } = req.body;
+    } = req.body as UpdateCardInput;
 
     if (!userId) {
-      return res.status(401).json({ message: "Unauthorized" });
-    }
-
-    if (isNaN(id) || id <= 0) {
-      return res.status(400).json({ message: "Invalid card ID" });
-    }
-
-    if (!front || !back) {
-      return res.status(400).json({ message: "Front and back are required" });
+      return res.status(401).json({ message: "Unauthorized", code: "NO_TOKEN" });
     }
 
     const card = await getCardById(id);
 
     if (!card) {
-      return res.status(404).json({ message: "Card not found" });
+      return res
+        .status(404)
+        .json({ message: "Card not found", code: "CARD_NOT_FOUND" });
     }
 
-    // Verify deck ownership
     const deck = await getDeckById(card.deck_id);
     if (!deck || deck.user_id !== userId) {
-      return res.status(403).json({ message: "Forbidden" });
+      return res.status(403).json({ message: "Forbidden", code: "FORBIDDEN" });
     }
 
     const existingCardType = normalizeCardType(card.card_type, "basic");
@@ -341,42 +304,40 @@ export const updateCardController = async (req: AuthRequest, res: Response) => {
           : normalizeCardMetadata(card.metadata),
     });
 
-    // Return updated card
     const updatedCard = await getCardById(id);
 
     return res.json({
       message: "Card updated successfully",
-      card: mapCardRow(updatedCard),
+      card: mapCard(updatedCard),
     });
   } catch (error) {
-    console.error("Update card error:", error);
-    return res.status(500).json({ message: "Failed to update card", error });
+    logger.error({ err: error, cardId: req.params.id }, "update_card_failed");
+    return res
+      .status(500)
+      .json({ message: "Failed to update card", code: "UPDATE_CARD_FAILED" });
   }
 };
 
 export const deleteCardController = async (req: AuthRequest, res: Response) => {
   try {
-    const id = parseInt(req.params.id as string, 10);
+    const id = Number(req.params.id);
     const userId = req.userId;
 
     if (!userId) {
-      return res.status(401).json({ message: "Unauthorized" });
-    }
-
-    if (isNaN(id) || id <= 0) {
-      return res.status(400).json({ message: "Invalid card ID" });
+      return res.status(401).json({ message: "Unauthorized", code: "NO_TOKEN" });
     }
 
     const card = await getCardById(id);
 
     if (!card) {
-      return res.status(404).json({ message: "Card not found" });
+      return res
+        .status(404)
+        .json({ message: "Card not found", code: "CARD_NOT_FOUND" });
     }
 
-    // Verify deck ownership
     const deck = await getDeckById(card.deck_id);
     if (!deck || deck.user_id !== userId) {
-      return res.status(403).json({ message: "Forbidden" });
+      return res.status(403).json({ message: "Forbidden", code: "FORBIDDEN" });
     }
 
     await deleteCard(id);
@@ -386,30 +347,21 @@ export const deleteCardController = async (req: AuthRequest, res: Response) => {
       cardId: id,
     });
   } catch (error) {
-    console.error("Delete card error:", error);
-    return res.status(500).json({ message: "Failed to delete card", error });
+    logger.error({ err: error, cardId: req.params.id }, "delete_card_failed");
+    return res
+      .status(500)
+      .json({ message: "Failed to delete card", code: "DELETE_CARD_FAILED" });
   }
 };
 
 export const reviewCard = async (req: AuthRequest, res: Response) => {
   try {
-    const id = parseInt(req.params.id as string, 10);
+    const id = Number(req.params.id);
     const userId = req.userId;
-    const { rating, difficulty, responseTimeMs } = req.body;
+    const { rating, difficulty, responseTimeMs } = req.body as ReviewCardInput;
 
     if (!userId) {
-      return res.status(401).json({ message: "Unauthorized" });
-    }
-
-    if (isNaN(id) || id <= 0) {
-      return res.status(400).json({ message: "Invalid card ID" });
-    }
-
-    const normalizedRating = normalizeRating({ rating, difficulty });
-    if (!normalizedRating) {
-      return res
-        .status(400)
-        .json({ message: "Invalid rating. Expected again, hard, good, or easy." });
+      return res.status(401).json({ message: "Unauthorized", code: "NO_TOKEN" });
     }
 
     const safeResponseTimeMs =
@@ -422,29 +374,42 @@ export const reviewCard = async (req: AuthRequest, res: Response) => {
     const card = await getCardById(id);
 
     if (!card) {
-      return res.status(404).json({ message: "Card not found" });
+      return res
+        .status(404)
+        .json({ message: "Card not found", code: "CARD_NOT_FOUND" });
     }
 
-    // Verify deck ownership
     const deck = await getDeckById(card.deck_id);
     if (!deck || deck.user_id !== userId) {
-      return res.status(403).json({ message: "Forbidden" });
+      return res.status(403).json({ message: "Forbidden", code: "FORBIDDEN" });
     }
 
-    const review = await updateCardReview(
-      id,
+    const schedule = await updateCardReview(id, {
       userId,
-      normalizedRating,
-      safeResponseTimeMs,
-    );
+      rating,
+      difficulty,
+      responseTimeMs: safeResponseTimeMs,
+    });
 
     return res.json({
       message: "Card review recorded",
-      review,
+      card: {
+        ...mapCard(await getCardById(id)),
+        ...schedule,
+        nextReview: schedule.nextReview,
+      },
+      review: schedule,
     });
-  } catch (error) {
-    console.error("Review card error:", error);
-    return res.status(500).json({ message: "Failed to review card", error });
+  } catch (error: any) {
+    if (error?.code === "NOT_FOUND") {
+      return res
+        .status(404)
+        .json({ message: "Card not found", code: "CARD_NOT_FOUND" });
+    }
+    logger.error({ err: error, cardId: req.params.id }, "review_card_failed");
+    return res
+      .status(500)
+      .json({ message: "Failed to review card", code: "REVIEW_CARD_FAILED" });
   }
 };
 
@@ -452,25 +417,29 @@ export const uploadCardImage = async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.userId;
     if (!userId) {
-      return res.status(401).json({ message: "Unauthorized" });
+      return res.status(401).json({ message: "Unauthorized", code: "NO_TOKEN" });
     }
 
     const file = (req as any).file as Express.Multer.File | undefined;
     if (!file) {
-      return res.status(400).json({ message: "No image file uploaded" });
+      return res
+        .status(400)
+        .json({ message: "No image file uploaded", code: "NO_FILE" });
     }
 
     const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
     if (!allowedTypes.includes(file.mimetype)) {
-      return res
-        .status(400)
-        .json({ message: "Only JPEG, PNG, WebP, and GIF images are allowed" });
+      return res.status(400).json({
+        message: "Only JPEG, PNG, WebP, and GIF images are allowed",
+        code: "INVALID_FILE_TYPE",
+      });
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      return res
-        .status(400)
-        .json({ message: "Image must be smaller than 5 MB" });
+      return res.status(400).json({
+        message: "Image must be smaller than 5 MB",
+        code: "FILE_TOO_LARGE",
+      });
     }
 
     const bucket = process.env.SUPABASE_CARD_MEDIA_BUCKET || "card-media";
@@ -481,10 +450,11 @@ export const uploadCardImage = async (req: AuthRequest, res: Response) => {
     try {
       supabase = getSupabaseClient();
     } catch (e: any) {
-      console.error("Supabase config error:", e.message);
-      return res
-        .status(500)
-        .json({ message: "Card media upload is not configured" });
+      logger.error({ err: e }, "supabase_not_configured");
+      return res.status(500).json({
+        message: "Card media upload is not configured",
+        code: "STORAGE_NOT_CONFIGURED",
+      });
     }
 
     const { error: uploadError } = await supabase.storage
@@ -495,8 +465,10 @@ export const uploadCardImage = async (req: AuthRequest, res: Response) => {
       });
 
     if (uploadError) {
-      console.error("Supabase card image upload error:", uploadError);
-      return res.status(500).json({ message: "Failed to upload card image" });
+      logger.error({ err: uploadError, userId }, "supabase_card_upload_failed");
+      return res
+        .status(500)
+        .json({ message: "Failed to upload card image", code: "UPLOAD_FAILED" });
     }
 
     const { data: urlData } = supabase.storage
@@ -508,7 +480,9 @@ export const uploadCardImage = async (req: AuthRequest, res: Response) => {
       imageUrl: urlData.publicUrl,
     });
   } catch (error) {
-    console.error("uploadCardImage error:", error);
-    return res.status(500).json({ message: "Failed to upload card image" });
+    logger.error({ err: error, userId: req.userId }, "upload_card_image_failed");
+    return res
+      .status(500)
+      .json({ message: "Failed to upload card image", code: "UPLOAD_CARD_IMAGE_FAILED" });
   }
 };

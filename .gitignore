@@ -1,4 +1,13 @@
 node_modules
 .env
+.env.test
 .next
 dist
+
+# test artifacts
+playwright-report
+test-results
+blob-report
+playwright/.cache
+coverage
+*.tsbuildinfo

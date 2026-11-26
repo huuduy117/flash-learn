@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+import { describe, expect, it } from "vitest";
 import {
   normalizeCardMetadata,
   normalizeCardType,
@@ -7,59 +7,57 @@ import {
   normalizeTags,
 } from "../services/content.service";
 
-function runTests() {
-  // 1. normalizeDeckType
-  assert.equal(normalizeDeckType("language"), "language");
-  assert.equal(normalizeDeckType("LANGUAGE"), "language");
-  assert.equal(normalizeDeckType("knowledge"), "knowledge");
-  assert.equal(normalizeDeckType("unknown"), "knowledge");
-  assert.equal(normalizeDeckType(undefined), "knowledge");
-
-  // 2. normalizeCardType
-  assert.equal(normalizeCardType("vocabulary"), "vocabulary");
-  assert.equal(normalizeCardType("CLOZE"), "cloze");
-  assert.equal(normalizeCardType("concept"), "concept");
-  assert.equal(normalizeCardType("bad", "vocabulary"), "vocabulary");
-
-  // 3. normalizeLangCode
-  assert.equal(normalizeLangCode("EN"), "en");
-  assert.equal(normalizeLangCode(" vi "), "vi");
-  assert.equal(normalizeLangCode("x"), null);
-  assert.equal(normalizeLangCode(""), null);
-
-  // 4. normalizeTags
-  assert.deepEqual(
-    normalizeTags(" IELTS, Speaking , ielts,  Grammar "),
-    ["ielts", "speaking", "grammar"],
-  );
-  assert.deepEqual(normalizeTags(["React", "react", "TS"]), ["react", "ts"]);
-  assert.equal(
-    normalizeTags(
-      Array.from({ length: 15 }, (_, i) => `tag-${i}`),
-    ).length,
-    10,
-  );
-
-  // 5. normalizeCardMetadata
-  const meta = normalizeCardMetadata({
-    phonetic: "  /ˈɛp.ɪk/ ",
-    partOfSpeech: "adjective",
-    examples: [
-      { sentence: "An epic journey.", translation: "Một hành trình sử thi." },
-      { sentence: "" },
-    ],
-    synonyms: ["grand", "Grand", "heroic"],
+describe("content.service", () => {
+  it("normalizes deck types with knowledge fallback", () => {
+    expect(normalizeDeckType("language")).toBe("language");
+    expect(normalizeDeckType("LANGUAGE")).toBe("language");
+    expect(normalizeDeckType("knowledge")).toBe("knowledge");
+    expect(normalizeDeckType("unknown")).toBe("knowledge");
+    expect(normalizeDeckType(undefined)).toBe("knowledge");
   });
-  assert.equal(meta.phonetic, "/ˈɛp.ɪk/");
-  assert.equal(meta.partOfSpeech, "adjective");
-  assert.deepEqual(meta.examples, [
-    { sentence: "An epic journey.", translation: "Một hành trình sử thi." },
-  ]);
-  assert.deepEqual(meta.synonyms, ["grand", "heroic"]);
 
-  assert.deepEqual(normalizeCardMetadata("not-json"), {});
+  it("normalizes card types with configurable fallback", () => {
+    expect(normalizeCardType("vocabulary")).toBe("vocabulary");
+    expect(normalizeCardType("CLOZE")).toBe("cloze");
+    expect(normalizeCardType("concept")).toBe("concept");
+    expect(normalizeCardType("bad", "vocabulary")).toBe("vocabulary");
+  });
 
-  console.log("All content service tests passed (5/5 groups).");
-}
+  it("normalizes language codes", () => {
+    expect(normalizeLangCode("EN")).toBe("en");
+    expect(normalizeLangCode(" vi ")).toBe("vi");
+    expect(normalizeLangCode("x")).toBeNull();
+    expect(normalizeLangCode("")).toBeNull();
+  });
 
-runTests();
+  it("deduplicates and caps tags to 10", () => {
+    expect(normalizeTags(" IELTS, Speaking , ielts,  Grammar ")).toEqual([
+      "ielts",
+      "speaking",
+      "grammar",
+    ]);
+    expect(normalizeTags(["React", "react", "TS"])).toEqual(["react", "ts"]);
+    expect(
+      normalizeTags(Array.from({ length: 15 }, (_, i) => `tag-${i}`)),
+    ).toHaveLength(10);
+  });
+
+  it("sanitizes card metadata safely", () => {
+    const meta = normalizeCardMetadata({
+      phonetic: "  /ˈɛp.ɪk/ ",
+      partOfSpeech: "adjective",
+      examples: [
+        { sentence: "An epic journey.", translation: "Một hành trình sử thi." },
+        { sentence: "" },
+      ],
+      synonyms: ["grand", "Grand", "heroic"],
+    });
+    expect(meta.phonetic).toBe("/ˈɛp.ɪk/");
+    expect(meta.partOfSpeech).toBe("adjective");
+    expect(meta.examples).toEqual([
+      { sentence: "An epic journey.", translation: "Một hành trình sử thi." },
+    ]);
+    expect(meta.synonyms).toEqual(["grand", "heroic"]);
+    expect(normalizeCardMetadata("not-json")).toEqual({});
+  });
+});

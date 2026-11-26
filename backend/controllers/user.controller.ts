@@ -7,6 +7,9 @@ import {
   updateUserAvatar,
   deleteUserById,
 } from "../db/queries";
+import { clearAuthCookies } from "../auth/cookies";
+import { logger } from "../logger";
+import type { UpdateProfileInput } from "../shared/schemas";
 
 // ─── Supabase Storage client (server-side, service role) ─────────────────────
 // Lazy singleton: creating at module scope would crash the whole server on
@@ -29,27 +32,35 @@ export function getSupabaseClient(): SupabaseClient {
 
 const AVATAR_BUCKET = "avatars";
 
+const mapUser = (user: any) => ({
+  id: user.id,
+  name: user.name || user.email.split("@")[0],
+  email: user.email,
+  avatar: user.avatar ?? null,
+  streak: user.streak ?? 0,
+});
+
 // GET /api/users/me
 export const getMe = async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.userId;
-    if (!userId) return res.status(401).json({ message: "Unauthorized" });
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorized", code: "NO_TOKEN" });
+    }
 
     const user = await getUserById(userId);
-    if (!user) return res.status(404).json({ message: "User not found" });
+    if (!user) {
+      return res
+        .status(404)
+        .json({ message: "User not found", code: "USER_NOT_FOUND" });
+    }
 
-    return res.json({
-      user: {
-        id: user.id,
-        name: user.name || user.email.split("@")[0],
-        email: user.email,
-        avatar: user.avatar ?? null,
-        streak: user.streak ?? 0,
-      },
-    });
+    return res.json({ user: mapUser(user) });
   } catch (error) {
-    console.error("getMe error:", error);
-    return res.status(500).json({ message: "Failed to fetch profile" });
+    logger.error({ err: error, userId: req.userId }, "get_me_failed");
+    return res
+      .status(500)
+      .json({ message: "Failed to fetch profile", code: "GET_PROFILE_FAILED" });
   }
 };
 
@@ -57,29 +68,29 @@ export const getMe = async (req: AuthRequest, res: Response) => {
 export const updateMe = async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.userId;
-    if (!userId) return res.status(401).json({ message: "Unauthorized" });
-
-    const { name } = req.body;
-    if (!name || typeof name !== "string" || name.trim().length === 0) {
-      return res.status(400).json({ message: "Name cannot be empty" });
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorized", code: "NO_TOKEN" });
     }
 
-    const updated = await updateUserProfile(userId, name.trim());
-    if (!updated) return res.status(404).json({ message: "User not found" });
+    const { name } = req.body as UpdateProfileInput;
+
+    const updated = await updateUserProfile(userId, name);
+    if (!updated) {
+      return res
+        .status(404)
+        .json({ message: "User not found", code: "USER_NOT_FOUND" });
+    }
 
     return res.json({
       message: "Profile updated successfully",
-      user: {
-        id: updated.id,
-        name: updated.name,
-        email: updated.email,
-        avatar: updated.avatar ?? null,
-        streak: updated.streak ?? 0,
-      },
+      user: mapUser(updated),
     });
   } catch (error) {
-    console.error("updateMe error:", error);
-    return res.status(500).json({ message: "Failed to update profile" });
+    logger.error({ err: error, userId: req.userId }, "update_me_failed");
+    return res.status(500).json({
+      message: "Failed to update profile",
+      code: "UPDATE_PROFILE_FAILED",
+    });
   }
 };
 
@@ -87,34 +98,44 @@ export const updateMe = async (req: AuthRequest, res: Response) => {
 export const uploadAvatar = async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.userId;
-    if (!userId) return res.status(401).json({ message: "Unauthorized" });
-
-    const file = (req as any).file as Express.Multer.File | undefined;
-    if (!file) return res.status(400).json({ message: "No file uploaded" });
-
-    // Validate file type
-    const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-    if (!allowedTypes.includes(file.mimetype)) {
-      return res
-        .status(400)
-        .json({ message: "Only JPEG, PNG, WebP, and GIF images are allowed" });
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorized", code: "NO_TOKEN" });
     }
 
-    // Max 5 MB
+    const file = (req as any).file as Express.Multer.File | undefined;
+    if (!file) {
+      return res
+        .status(400)
+        .json({ message: "No file uploaded", code: "NO_FILE" });
+    }
+
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+    if (!allowedTypes.includes(file.mimetype)) {
+      return res.status(400).json({
+        message: "Only JPEG, PNG, WebP, and GIF images are allowed",
+        code: "INVALID_FILE_TYPE",
+      });
+    }
+
     if (file.size > 5 * 1024 * 1024) {
-      return res.status(400).json({ message: "File must be smaller than 5 MB" });
+      return res.status(400).json({
+        message: "File must be smaller than 5 MB",
+        code: "FILE_TOO_LARGE",
+      });
     }
 
     const ext = file.originalname.split(".").pop() ?? "jpg";
     const storagePath = `${userId}/avatar_${Date.now()}.${ext}`;
 
-    // Upload to Supabase Storage
-    let supabase;
+    let supabase: SupabaseClient;
     try {
       supabase = getSupabaseClient();
-    } catch (e: any) {
-      console.error("Supabase config error:", e.message);
-      return res.status(500).json({ message: "Avatar upload is not configured" });
+    } catch (error: any) {
+      logger.error({ err: error }, "supabase_not_configured");
+      return res.status(500).json({
+        message: "Avatar upload is not configured",
+        code: "STORAGE_NOT_CONFIGURED",
+      });
     }
 
     const { error: uploadError } = await supabase.storage
@@ -125,34 +146,34 @@ export const uploadAvatar = async (req: AuthRequest, res: Response) => {
       });
 
     if (uploadError) {
-      console.error("Supabase upload error:", uploadError);
-      return res.status(500).json({ message: "Failed to upload avatar" });
+      logger.error({ err: uploadError, userId }, "supabase_upload_failed");
+      return res
+        .status(500)
+        .json({ message: "Failed to upload avatar", code: "UPLOAD_FAILED" });
     }
 
-    // Get public URL
     const { data: urlData } = supabase.storage
       .from(AVATAR_BUCKET)
       .getPublicUrl(storagePath);
 
-    const avatarUrl = urlData.publicUrl;
+    const updated = await updateUserAvatar(userId, urlData.publicUrl);
+    if (!updated) {
+      return res
+        .status(404)
+        .json({ message: "User not found", code: "USER_NOT_FOUND" });
+    }
 
-    // Persist URL to DB
-    const updated = await updateUserAvatar(userId, avatarUrl);
-    if (!updated) return res.status(404).json({ message: "User not found" });
+    logger.info({ userId }, "avatar_uploaded");
 
     return res.json({
       message: "Avatar uploaded successfully",
-      user: {
-        id: updated.id,
-        name: updated.name,
-        email: updated.email,
-        avatar: updated.avatar,
-        streak: updated.streak ?? 0,
-      },
+      user: mapUser(updated),
     });
   } catch (error) {
-    console.error("uploadAvatar error:", error);
-    return res.status(500).json({ message: "Failed to upload avatar" });
+    logger.error({ err: error, userId: req.userId }, "upload_avatar_failed");
+    return res
+      .status(500)
+      .json({ message: "Failed to upload avatar", code: "UPLOAD_AVATAR_FAILED" });
   }
 };
 
@@ -160,14 +181,25 @@ export const uploadAvatar = async (req: AuthRequest, res: Response) => {
 export const deleteMe = async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.userId;
-    if (!userId) return res.status(401).json({ message: "Unauthorized" });
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorized", code: "NO_TOKEN" });
+    }
 
     const deleted = await deleteUserById(userId);
-    if (!deleted) return res.status(404).json({ message: "User not found" });
+    if (!deleted) {
+      return res
+        .status(404)
+        .json({ message: "User not found", code: "USER_NOT_FOUND" });
+    }
+
+    clearAuthCookies(res);
+    logger.info({ userId }, "account_deleted");
 
     return res.json({ message: "Account deleted successfully" });
   } catch (error) {
-    console.error("deleteMe error:", error);
-    return res.status(500).json({ message: "Failed to delete account" });
+    logger.error({ err: error, userId: req.userId }, "delete_me_failed");
+    return res
+      .status(500)
+      .json({ message: "Failed to delete account", code: "DELETE_ACCOUNT_FAILED" });
   }
 };

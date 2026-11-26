@@ -1,12 +1,14 @@
 import express from "express";
 import multer from "multer";
 import { authMiddleware } from "../middleware/auth";
+import { validateBody } from "../middleware/validate";
 import {
   getMe,
   updateMe,
   uploadAvatar,
   deleteMe,
 } from "../controllers/user.controller";
+import { updateProfileSchema } from "../shared/schemas";
 
 const router = express.Router();
 
@@ -17,7 +19,7 @@ const upload = multer({
 });
 
 router.get("/me", authMiddleware, getMe);
-router.put("/me", authMiddleware, updateMe);
+router.put("/me", authMiddleware, validateBody(updateProfileSchema), updateMe);
 router.delete("/me", authMiddleware, deleteMe);
 router.post("/avatar", authMiddleware, upload.single("avatar"), uploadAvatar);
 

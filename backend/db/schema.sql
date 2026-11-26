@@ -1,5 +1,6 @@
-CREATE DATABASE IF NOT EXISTS flashcard_app;
--- Postgres doesn't strictly use "USE", connections are database-specific. So omit `USE flashcard_app;`
+-- PostgreSQL schema. Create the database first (e.g. `createdb flashcard_app`)
+-- then run this file against it. Postgres has no "CREATE DATABASE IF NOT EXISTS"
+-- and no "USE", since a connection is already bound to one database.
 
 -- Users
 CREATE TABLE IF NOT EXISTS users (
@@ -115,3 +116,21 @@ CREATE INDEX IF NOT EXISTS idx_review_logs_user_reviewed_at ON review_logs(user_
 CREATE INDEX IF NOT EXISTS idx_review_logs_card_id ON review_logs(card_id);
 CREATE INDEX IF NOT EXISTS idx_review_logs_deck_id ON review_logs(deck_id);
 CREATE INDEX IF NOT EXISTS idx_study_sessions_user_deck ON study_sessions(user_id, deck_id);
+
+-- Refresh tokens (auth): only the SHA-256 hash of the token is stored.
+CREATE TABLE IF NOT EXISTS refresh_tokens (
+  id SERIAL PRIMARY KEY,
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  family_id UUID NOT NULL,
+  expires_at TIMESTAMP NOT NULL,
+  revoked_at TIMESTAMP NULL,
+  replaced_by_hash TEXT NULL,
+  user_agent TEXT NULL,
+  ip TEXT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_refresh_tokens_user_id ON refresh_tokens(user_id);
+CREATE INDEX IF NOT EXISTS idx_refresh_tokens_family_id ON refresh_tokens(family_id);
+CREATE INDEX IF NOT EXISTS idx_refresh_tokens_expires_at ON refresh_tokens(expires_at);

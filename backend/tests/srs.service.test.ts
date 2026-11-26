@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+import { describe, expect, it } from "vitest";
 import {
   calculateNextReview,
   normalizeRating,
@@ -15,104 +15,76 @@ const NEW_CARD: SrsCardInput = {
   state: "new",
 };
 
-function runTests() {
-  // 1. normalizeRating — explicit ratings and legacy difficulty fallback
-  assert.equal(normalizeRating({ rating: "again" }), "again");
-  assert.equal(normalizeRating({ rating: "HARD" }), "hard");
-  assert.equal(normalizeRating({ rating: "good" }), "good");
-  assert.equal(normalizeRating({ rating: "easy" }), "easy");
-  assert.equal(normalizeRating({ difficulty: "hard" }), "again");
-  assert.equal(normalizeRating({ difficulty: "medium" }), "good");
-  assert.equal(normalizeRating({ difficulty: "easy" }), "easy");
-  assert.equal(normalizeRating({ rating: "invalid" }), null);
-  assert.equal(normalizeRating({}), null);
+describe("srs.service", () => {
+  it("normalizes explicit ratings and legacy difficulty values", () => {
+    expect(normalizeRating({ rating: "again" })).toBe("again");
+    expect(normalizeRating({ rating: "HARD" })).toBe("hard");
+    expect(normalizeRating({ rating: "good" })).toBe("good");
+    expect(normalizeRating({ rating: "easy" })).toBe("easy");
+    expect(normalizeRating({ difficulty: "hard" })).toBe("again");
+    expect(normalizeRating({ difficulty: "medium" })).toBe("good");
+    expect(normalizeRating({ difficulty: "easy" })).toBe("easy");
+    expect(normalizeRating({ rating: "invalid" })).toBeNull();
+    expect(normalizeRating({})).toBeNull();
+  });
 
-  // 2. New card rated "again"
-  const newAgain = calculateNextReview(NEW_CARD, "again", NOW);
-  assert.equal(newAgain.repetitions, 0);
-  assert.equal(newAgain.lapses, 0);
-  assert.equal(newAgain.state, "learning");
-  assert.equal(newAgain.intervalDays, 0);
-  assert.equal(newAgain.easeFactor, 2.3);
-  assert.equal(
-    newAgain.nextReview.getTime() - NOW.getTime(),
-    10 * 60 * 1000,
-  );
+  it("handles new cards rated again, hard, and easy", () => {
+    const newAgain = calculateNextReview(NEW_CARD, "again", NOW);
+    expect(newAgain.repetitions).toBe(0);
+    expect(newAgain.lapses).toBe(0);
+    expect(newAgain.state).toBe("learning");
+    expect(newAgain.intervalDays).toBe(0);
+    expect(newAgain.easeFactor).toBe(2.3);
+    expect(newAgain.nextReview.getTime() - NOW.getTime()).toBe(10 * 60 * 1000);
 
-  // 3. New card rated "hard"
-  const newHard = calculateNextReview(NEW_CARD, "hard", NOW);
-  assert.equal(newHard.repetitions, 1);
-  assert.equal(newHard.intervalDays, 1);
-  assert.equal(newHard.state, "learning");
-  assert.equal(newHard.easeFactor, 2.35);
+    const newHard = calculateNextReview(NEW_CARD, "hard", NOW);
+    expect(newHard.repetitions).toBe(1);
+    expect(newHard.intervalDays).toBe(1);
+    expect(newHard.state).toBe("learning");
+    expect(newHard.easeFactor).toBe(2.35);
 
-  // 4. New card rated "easy"
-  const newEasy = calculateNextReview(NEW_CARD, "easy", NOW);
-  assert.equal(newEasy.repetitions, 1);
-  assert.equal(newEasy.intervalDays, 4);
-  assert.equal(newEasy.state, "review");
-  assert.equal(newEasy.easeFactor, 2.65);
+    const newEasy = calculateNextReview(NEW_CARD, "easy", NOW);
+    expect(newEasy.repetitions).toBe(1);
+    expect(newEasy.intervalDays).toBe(4);
+    expect(newEasy.state).toBe("review");
+    expect(newEasy.easeFactor).toBe(2.65);
+  });
 
-  // 5. Multi-step "good" interval progression: 1 -> 6 -> 15
-  const step1 = calculateNextReview(NEW_CARD, "good", NOW);
-  assert.equal(step1.repetitions, 1);
-  assert.equal(step1.intervalDays, 1);
-  assert.equal(step1.state, "learning");
-  assert.equal(step1.easeFactor, 2.5);
+  it("progresses multi-step good intervals (1 -> 6 -> 15)", () => {
+    const step1 = calculateNextReview(NEW_CARD, "good", NOW);
+    expect(step1.repetitions).toBe(1);
+    expect(step1.intervalDays).toBe(1);
+    expect(step1.state).toBe("learning");
+    expect(step1.easeFactor).toBe(2.5);
 
-  const step2 = calculateNextReview(
-    {
-      repetitions: step1.repetitions,
-      easeFactor: step1.easeFactor,
-      intervalDays: step1.intervalDays,
-      lapses: step1.lapses,
-      state: step1.state,
-    },
-    "good",
-    NOW,
-  );
-  assert.equal(step2.repetitions, 2);
-  assert.equal(step2.intervalDays, 6);
-  assert.equal(step2.state, "review");
+    const step2 = calculateNextReview(step1, "good", NOW);
+    expect(step2.repetitions).toBe(2);
+    expect(step2.intervalDays).toBe(6);
+    expect(step2.state).toBe("review");
 
-  const step3 = calculateNextReview(
-    {
-      repetitions: step2.repetitions,
-      easeFactor: step2.easeFactor,
-      intervalDays: step2.intervalDays,
-      lapses: step2.lapses,
-      state: step2.state,
-    },
-    "good",
-    NOW,
-  );
-  assert.equal(step3.repetitions, 3);
-  assert.equal(step3.intervalDays, 15);
-  assert.equal(step3.state, "review");
+    const step3 = calculateNextReview(step2, "good", NOW);
+    expect(step3.repetitions).toBe(3);
+    expect(step3.intervalDays).toBe(15);
+    expect(step3.state).toBe("review");
+  });
 
-  // 6. Lapse behavior on a review card rated "again" + EF floor at 1.3
-  const lapsed = calculateNextReview(
-    {
-      repetitions: 3,
-      easeFactor: 1.4,
-      intervalDays: 15,
-      lapses: 1,
-      state: "review",
-    },
-    "again",
-    NOW,
-  );
-  assert.equal(lapsed.repetitions, 0);
-  assert.equal(lapsed.lapses, 2);
-  assert.equal(lapsed.state, "relearning");
-  assert.equal(lapsed.intervalDays, 0);
-  assert.equal(lapsed.easeFactor, 1.3);
-  assert.equal(
-    lapsed.nextReview.getTime() - NOW.getTime(),
-    10 * 60 * 1000,
-  );
-
-  console.log("All SRS service tests passed (6/6 groups).");
-}
-
-runTests();
+  it("resets repetitions and increments lapses with EF floor 1.3 on review lapse", () => {
+    const lapsed = calculateNextReview(
+      {
+        repetitions: 3,
+        easeFactor: 1.4,
+        intervalDays: 15,
+        lapses: 1,
+        state: "review",
+      },
+      "again",
+      NOW,
+    );
+    expect(lapsed.repetitions).toBe(0);
+    expect(lapsed.lapses).toBe(2);
+    expect(lapsed.state).toBe("relearning");
+    expect(lapsed.intervalDays).toBe(0);
+    expect(lapsed.easeFactor).toBe(1.3);
+    expect(lapsed.nextReview.getTime() - NOW.getTime()).toBe(10 * 60 * 1000);
+  });
+});
