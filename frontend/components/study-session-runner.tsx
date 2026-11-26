@@ -16,6 +16,7 @@ import { StudyControls } from "@/components/study-controls";
 import { StudyQuizCard } from "@/components/study-quiz-card";
 import { StudyTypingCard } from "@/components/study-typing-card";
 import { StudyClozeCard } from "@/components/study-cloze-card";
+import { AiCardAssistant } from "@/components/ai-card-assistant";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -336,6 +337,7 @@ export function StudySessionRunner({
         (target.tagName === "INPUT" ||
           target.tagName === "TEXTAREA" ||
           target.tagName === "SELECT" ||
+          target.tagName === "BUTTON" ||
           target.isContentEditable)
       ) {
         return;
@@ -415,14 +417,14 @@ export function StudySessionRunner({
                 ? "No cards to study"
                 : scope === "cram-hard"
                   ? "No hard cards right now"
-                  : "All caught up!"}
+                  : "All caught up"}
             </h2>
             <p className="text-muted-foreground text-sm">
               {!hasAnyCards
-                ? "Add some flashcards first to start studying."
+                ? "Add some flashcards first to start studying"
                 : scope === "cram-hard"
-                  ? "You have no hard or relearning cards in this deck."
-                  : "You have no cards due for review right now."}
+                  ? "No hard or relearning cards in this deck"
+                  : "No cards due for review right now"}
             </p>
             <div className="flex flex-col gap-2">
               {!isMultiDeck && hasAnyCards && scope !== "cram-all" && (
@@ -462,24 +464,26 @@ export function StudySessionRunner({
             <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
               <Trophy className="h-8 w-8 text-primary" />
             </div>
-            <CardTitle className="text-2xl">
-              {isCramMode ? "Practice Complete!" : "Session Complete!"}
+            <CardTitle className="text-2xl font-medium">
+              {isCramMode ? "Practice complete" : "Session complete"}
             </CardTitle>
             <CardDescription>
               {isCramMode
                 ? "Cram session finished (SRS schedule unchanged)"
-                : "You've finished reviewing your queue"}
+                : "Queue review finished"}
             </CardDescription>
           </CardHeader>
           <CardContent className="text-center space-y-6">
             <div className="space-y-2">
-              <p className="text-4xl font-bold text-primary">{percentage}%</p>
-              <p className="text-muted-foreground">
+              <p className="text-4xl font-medium tabular-nums text-[var(--ink-accent)]">
+                {percentage}%
+              </p>
+              <p className="text-sm tabular-nums text-muted-foreground">
                 {correctCount} of {initialCount} cards answered well
               </p>
               {savedStreak !== null && !isCramMode && (
-                <p className="text-sm font-medium text-orange-500">
-                  🔥 {savedStreak} day streak!
+                <p className="font-mono text-xs tabular-nums text-[var(--ink-accent)]">
+                  {savedStreak} day streak
                 </p>
               )}
             </div>
@@ -523,19 +527,19 @@ export function StudySessionRunner({
             </Button>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h1 className="text-xl font-semibold text-foreground truncate">
+                <h1 className="text-xl font-medium text-foreground truncate">
                   {title}
                 </h1>
                 {isCramMode && (
                   <Badge
                     variant="secondary"
-                    className="bg-amber-500/15 text-amber-700 dark:text-amber-300 shrink-0"
+                    className="border border-border bg-muted text-foreground shrink-0"
                   >
-                    Practice Mode
+                    Practice mode
                   </Badge>
                 )}
               </div>
-              <p className="text-sm text-muted-foreground">
+              <p className="font-mono text-xs tabular-nums text-muted-foreground">
                 Card {currentIndex + 1} of {cards.length}
                 {isMultiDeck && currentCard.deckName
                   ? ` · ${currentCard.deckName}`
@@ -660,10 +664,33 @@ export function StudySessionRunner({
             </div>
 
             <div className="mt-8">
-              <p className="text-center text-sm text-muted-foreground mb-4">
-                {isFlipped
-                  ? `How well did you know this? (Shortcuts: 1–4${isLanguageCard ? ", R audio" : ""})`
-                  : `Press Space to flip the card${isLanguageCard ? ", R to hear audio" : ""}, or rate below`}
+              <p className="mb-4 flex flex-wrap items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
+                {isFlipped ? (
+                  <>
+                    <span>Rate recall:</span>
+                    <kbd className="keycap">1–4</kbd>
+                    {isLanguageCard && (
+                      <>
+                        <span className="mx-1">·</span>
+                        <kbd className="keycap">R</kbd>
+                        <span>audio</span>
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <span>Press</span>
+                    <kbd className="keycap">Space</kbd>
+                    <span>to flip</span>
+                    {isLanguageCard && (
+                      <>
+                        <span className="mx-1">·</span>
+                        <kbd className="keycap">R</kbd>
+                        <span>audio</span>
+                      </>
+                    )}
+                  </>
+                )}
               </p>
               <StudyControls
                 onAgain={handleAgain}
@@ -734,6 +761,13 @@ export function StudySessionRunner({
               </CardContent>
             </Card>
           ))}
+
+        {currentCard?.id && (
+          <AiCardAssistant
+            cardId={Number(currentCard.id)}
+            deckType={currentCard.deckType}
+          />
+        )}
       </div>
     </div>
   );

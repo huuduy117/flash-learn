@@ -57,6 +57,40 @@ export function useCreateCard() {
   });
 }
 
+export function useBulkCreateCards() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      deckId,
+      cards,
+    }: {
+      deckId: number;
+      cards: Array<Omit<CreateCardRequest, "deckId">>;
+    }) => cardService.bulkCreateCards(deckId, cards),
+    onSuccess: (response, variables) => {
+      if (response.cards?.length) {
+        queryClient.setQueryData<Flashcard[]>(
+          queryKeys.cards.byDeck(variables.deckId),
+          (old) => [...response.cards, ...(old ?? [])],
+        );
+      }
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.cards.byDeck(variables.deckId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.cards.due(variables.deckId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.cards.todayDue(),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.decks.detail(variables.deckId),
+      });
+      queryClient.invalidateQueries({ queryKey: queryKeys.decks.list() });
+    },
+  });
+}
+
 export function useUpdateCard() {
   const queryClient = useQueryClient();
   return useMutation({

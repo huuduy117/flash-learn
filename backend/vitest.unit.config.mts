@@ -7,6 +7,7 @@ export default defineConfig({
       "tests/shared-schemas.test.ts",
       "tests/srs.service.test.ts",
       "tests/content.service.test.ts",
+      "tests/ai-helpers.test.ts",
     ],
     setupFiles: ["./tests/setup/env.ts"],
   },

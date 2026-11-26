@@ -1,27 +1,26 @@
-'use client'
+"use client";
 
-import React, { memo } from 'react'
-import { ImageIcon, Lightbulb, Pencil, Trash2 } from 'lucide-react'
-import { Card } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { SpeakButton } from '@/components/speak-button'
-import { RichContent } from '@/components/rich-content'
-import type { DeckType, Flashcard } from '@/lib/types'
+import React, { memo } from "react";
+import { ImageIcon, Lightbulb, Pencil, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { SpeakButton } from "@/components/speak-button";
+import { RichContent } from "@/components/rich-content";
+import { cn } from "@/lib/utils";
+import type { DeckType, Flashcard } from "@/lib/types";
 
 interface FlashcardItemProps {
-  card: Flashcard
-  deckType?: DeckType
-  targetLang?: string | null
-  onEdit?: (card: Flashcard) => void
-  onDelete?: (card: Flashcard) => void
+  card: Flashcard;
+  deckType?: DeckType;
+  targetLang?: string | null;
+  onEdit?: (card: Flashcard) => void;
+  onDelete?: (card: Flashcard) => void;
 }
 
-const difficultyColors = {
-  easy: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
-  medium: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400',
-  hard: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
-}
+const difficultyDots = {
+  easy: "bg-[var(--semantic-positive)]",
+  medium: "bg-muted-foreground",
+  hard: "bg-[var(--semantic-negative)]",
+} as const;
 
 export const FlashcardItem = memo(function FlashcardItem({
   card,
@@ -30,41 +29,40 @@ export const FlashcardItem = memo(function FlashcardItem({
   onEdit,
   onDelete,
 }: FlashcardItemProps) {
-  const isLanguage = deckType === 'language'
+  const isLanguage = deckType === "language";
 
   return (
-    <Card className="group p-4 transition-shadow hover:shadow-md">
+    <div className="group rounded-xl border border-border bg-card p-4 transition-colors duration-150 hover:border-foreground/20">
       <div className="flex items-start justify-between gap-4">
-        <div className="flex-1 min-w-0 space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge
-              variant="secondary"
-              className={difficultyColors[card.difficulty]}
-            >
+        <div className="min-w-0 flex-1 space-y-2">
+          <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5 capitalize">
+              <span
+                className={cn(
+                  "h-1.5 w-1.5 rounded-full",
+                  difficultyDots[card.difficulty],
+                )}
+              />
               {card.difficulty}
-            </Badge>
-            {card.cardType && card.cardType !== 'basic' && (
-              <Badge variant="outline" className="text-[11px] capitalize">
-                {card.cardType}
-              </Badge>
+            </span>
+            {card.cardType && card.cardType !== "basic" && (
+              <span className="capitalize">{card.cardType}</span>
             )}
             {card.metadata?.partOfSpeech && (
-              <span className="text-xs italic text-muted-foreground">
-                {card.metadata.partOfSpeech}
-              </span>
+              <span>{card.metadata.partOfSpeech}</span>
             )}
-            <span className="text-xs text-muted-foreground">
-              Reviewed {card.repetitions} times
+            <span className="tabular-nums">
+              {card.repetitions} review{card.repetitions === 1 ? "" : "s"}
             </span>
             {card.hint && (
-              <span className="inline-flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400">
-                <Lightbulb className="h-3 w-3" />
+              <span className="inline-flex items-center gap-1">
+                <Lightbulb className="h-3.5 w-3.5" strokeWidth={1.5} />
                 Hint
               </span>
             )}
             {card.imageUrl && (
-              <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                <ImageIcon className="h-3 w-3" />
+              <span className="inline-flex items-center gap-1">
+                <ImageIcon className="h-3.5 w-3.5" strokeWidth={1.5} />
                 Image
               </span>
             )}
@@ -78,7 +76,7 @@ export const FlashcardItem = memo(function FlashcardItem({
                 className="font-medium text-foreground"
               />
               {card.metadata?.phonetic && (
-                <span className="text-xs font-mono text-muted-foreground">
+                <span className="font-mono text-xs text-muted-foreground">
                   {card.metadata.phonetic}
                 </span>
               )}
@@ -89,37 +87,37 @@ export const FlashcardItem = memo(function FlashcardItem({
             <RichContent
               content={card.back}
               clozeMode="raw"
-              className="text-sm text-muted-foreground line-clamp-2"
+              className="line-clamp-2 text-sm text-muted-foreground"
             />
             {card.metadata?.examples?.[0]?.sentence && (
-              <p className="text-xs italic text-muted-foreground/90">
+              <p className="text-xs text-muted-foreground">
                 &ldquo;{card.metadata.examples[0].sentence}&rdquo;
               </p>
             )}
           </div>
         </div>
-        
-        <div className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 shrink-0">
+
+        <div className="flex shrink-0 gap-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8"
+            className="h-8 w-8 rounded-lg"
             onClick={() => onEdit?.(card)}
           >
-            <Pencil className="h-4 w-4" />
+            <Pencil className="h-4 w-4" strokeWidth={1.5} />
             <span className="sr-only">Edit card</span>
           </Button>
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 text-destructive hover:text-destructive"
+            className="h-8 w-8 rounded-lg text-destructive hover:text-destructive"
             onClick={() => onDelete?.(card)}
           >
-            <Trash2 className="h-4 w-4" />
+            <Trash2 className="h-4 w-4" strokeWidth={1.5} />
             <span className="sr-only">Delete card</span>
           </Button>
         </div>
       </div>
-    </Card>
-  )
-})
+    </div>
+  );
+});

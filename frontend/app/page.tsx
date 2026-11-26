@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Plus, Flame, Play } from "lucide-react";
+import { Plus, Play } from "lucide-react";
 import { AppSidebar } from "@/components/app-sidebar";
 import { Header } from "@/components/header";
 import { DeckCard } from "@/components/deck-card";
@@ -16,8 +16,8 @@ import { useDecks, useDeleteDeck } from "@/hooks/use-decks";
 import { useStudyStats } from "@/hooks/use-study-stats";
 import { useUserProfile } from "@/hooks/use-user";
 import { Deck, DeckType, StreakDay } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
-// A pool of learning quotes — rotated by day so it changes daily
 const QUOTES = [
   "The more that you read, the more things you will know.",
   "Learning never exhausts the mind.",
@@ -33,7 +33,6 @@ const QUOTES = [
   "The secret of getting ahead is getting started.",
 ];
 
-/** Returns the same quote for the entire day (changes at midnight). */
 function getDailyQuote(): string {
   const dayOfYear = Math.floor(
     (Date.now() - new Date(new Date().getFullYear(), 0, 0).getTime()) /
@@ -42,9 +41,6 @@ function getDailyQuote(): string {
   return QUOTES[dayOfYear % QUOTES.length];
 }
 
-/**
- * Build a 30-day streak calendar from an array of studied date strings (YYYY-MM-DD).
- */
 function buildStreakDays(studyDates: string[]): StreakDay[] {
   const dateSet = new Set(studyDates);
   const days: StreakDay[] = [];
@@ -53,7 +49,7 @@ function buildStreakDays(studyDates: string[]): StreakDay[] {
   for (let i = 0; i < 30; i++) {
     const date = new Date(today);
     date.setDate(today.getDate() - i);
-    const dateStr = date.toISOString().slice(0, 10); // YYYY-MM-DD
+    const dateStr = date.toISOString().slice(0, 10);
     days.push({ date, studied: dateSet.has(dateStr) });
   }
 
@@ -95,15 +91,11 @@ function DashboardContent() {
   }, [decks, searchQuery, trackFilter]);
 
   const handleLogout = async () => {
-    // Wait for the server to revoke the refresh token / clear cookies before
-    // navigating, otherwise the middleware still sees a session and bounces
-    // the user back to the dashboard.
     await logout();
     router.replace("/login");
   };
 
   const handleDeleteDeck = async (deck: Deck) => {
-    console.log("[Dashboard] Deleting deck:", deck.id, deck.name);
     try {
       await deleteDeckMutation.mutateAsync(Number(deck.id));
     } catch (error) {
@@ -113,130 +105,184 @@ function DashboardContent() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="text-center">
-          <Flame className="h-12 w-12 text-primary mx-auto mb-4 animate-pulse" />
-          <p className="text-muted-foreground">Loading your library...</p>
-        </div>
+      <div className="min-h-screen bg-background">
+        <AppSidebar />
+        <main className="md:ml-60 flex min-h-screen items-center justify-center p-6">
+          <p className="text-sm text-muted-foreground">Loading library</p>
+        </main>
       </div>
     );
   }
+
+  const totalDue = stats?.totalDueCards ?? 0;
+  const studiedToday = stats?.studiedToday ?? 0;
+  const streak = stats?.streak ?? 0;
+  const totalCards = stats?.totalCards ?? 0;
 
   return (
     <div className="min-h-screen bg-background">
       <AppSidebar />
 
-      <main className="md:ml-20">
-        <div className="flex flex-col lg:flex-row">
-          {/* Main Content Area */}
-          <div className="flex-1 p-4 md:p-6 lg:pr-0">
-            <Header
-              searchQuery={searchQuery}
-              onSearchChange={setSearchQuery}
-            />
+      <main className="md:ml-60">
+        <div className="mx-auto max-w-[1440px] px-6 py-6 md:px-8">
+          <Header
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+          />
 
-            {/* Hero Section */}
-            <div className="mt-6 rounded-2xl bg-card p-6 shadow-sm">
-              <div className="flex items-start gap-4">
-                <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10">
-                  <Flame className="h-8 w-8 text-primary" />
-                </div>
-                <div className="flex-1">
-                  <h1 className="text-2xl font-bold text-foreground md:text-3xl">
-                    Welcome back, {user?.name}
+          <div className="mt-6 flex flex-col gap-8 lg:flex-row lg:items-start">
+            {/* Main column */}
+            <div className="min-w-0 flex-1 space-y-8">
+              {/* Contextual Header */}
+              <div className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                  <h1 className="text-[28px] font-medium leading-[1.15] text-foreground">
+                    Library
                   </h1>
-                  <p className="mt-1 text-muted-foreground">
+                  <p className="mt-1.5 text-sm tabular-nums text-muted-foreground">
                     {decks.length === 0
-                      ? "Create your first deck to get started"
-                      : `You have ${decks.length} deck${decks.length === 1 ? "" : "s"}${
-                          (stats?.totalDueCards ?? 0) > 0
-                            ? ` · ${stats?.totalDueCards} card${stats?.totalDueCards === 1 ? "" : "s"} due today`
-                            : ""
-                        }`}
+                      ? "Create a deck to start building your spaced-repetition queue"
+                      : `${decks.length} deck${decks.length === 1 ? "" : "s"} · ${totalCards} cards · ${totalDue} due today`}
                   </p>
-                  <div className="mt-4 flex flex-wrap gap-3">
-                    {(stats?.totalDueCards ?? 0) > 0 && (
-                      <Button asChild className="rounded-xl px-6">
-                        <Link href="/study/today">
-                          <Play className="mr-2 h-4 w-4" />
-                          Review {stats?.totalDueCards} Due
-                        </Link>
-                      </Button>
-                    )}
-                    <Button
-                      asChild
-                      variant={(stats?.totalDueCards ?? 0) > 0 ? "outline" : "default"}
-                      className="rounded-xl px-6"
-                    >
-                      <Link href="/decks/new">
-                        <Plus className="mr-2 h-4 w-4" />
-                        Add new
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {totalDue > 0 && (
+                    <Button asChild className="h-9 rounded-lg px-4 text-sm font-medium">
+                      <Link href="/study/today">
+                        <Play className="mr-1.5 h-4 w-4" strokeWidth={1.5} />
+                        Review {totalDue} due
                       </Link>
                     </Button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Decks Grid */}
-            <div className="mt-8">
-              {decks.length > 0 && (
-                <div className="flex items-center justify-between gap-3 mb-4">
-                  <h2 className="text-lg font-semibold text-foreground">
-                    Your Decks
-                  </h2>
-                  <div className="flex items-center gap-1 rounded-xl bg-muted/60 p-1">
-                    {(["all", "language", "knowledge"] as const).map(
-                      (filter) => (
-                        <Button
-                          key={filter}
-                          type="button"
-                          size="sm"
-                          variant={trackFilter === filter ? "default" : "ghost"}
-                          className="h-7 rounded-lg px-2.5 text-xs capitalize"
-                          onClick={() => setTrackFilter(filter)}
-                        >
-                          {filter}
-                        </Button>
-                      ),
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {decks.length === 0 ? (
-                <div className="text-center py-12">
-                  <p className="text-muted-foreground mb-4">
-                    No decks yet. Create one to get started!
-                  </p>
-                  <Button asChild>
-                    <Link href="/decks/new">Create First Deck</Link>
+                  )}
+                  <Button
+                    asChild
+                    variant={totalDue > 0 ? "outline" : "default"}
+                    className="h-9 rounded-lg px-4 text-sm font-medium"
+                  >
+                    <Link href="/decks/new">
+                      <Plus className="mr-1.5 h-4 w-4" strokeWidth={1.5} />
+                      New deck
+                    </Link>
                   </Button>
                 </div>
-              ) : filteredDecks.length === 0 ? (
-                <div className="text-center py-12">
-                  <p className="text-muted-foreground">
-                    No decks match &ldquo;{searchQuery}&rdquo;
+              </div>
+
+              {/* Numbers-only stat cards */}
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div className="rounded-xl border border-border bg-card p-5">
+                  <p className="text-xs text-muted-foreground">Due today</p>
+                  <p
+                    className={cn(
+                      "mt-2 text-3xl font-medium leading-none tabular-nums",
+                      totalDue > 0
+                        ? "text-[var(--ink-accent)]"
+                        : "text-foreground",
+                    )}
+                  >
+                    {totalDue}
+                  </p>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Across {decks.length} deck{decks.length === 1 ? "" : "s"}
                   </p>
                 </div>
-              ) : (
-                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                  {filteredDecks.map((deck) => (
-                    <DeckCard
-                      key={deck.id}
-                      deck={deck}
-                      onEdit={(d) => router.push(`/decks/${d.id}`)}
-                      onDelete={handleDeleteDeck}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
 
-          {/* Right Sidebar */}
-          <div className="w-full shrink-0 p-4 md:p-6 lg:w-80 xl:w-96">
-            <div className="sticky top-6 flex flex-col gap-4">
+                <div className="rounded-xl border border-border bg-card p-5">
+                  <p className="text-xs text-muted-foreground">Reviewed today</p>
+                  <p className="mt-2 text-3xl font-medium leading-none tabular-nums text-foreground">
+                    {studiedToday}
+                  </p>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {totalCards} total cards in library
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-border bg-card p-5">
+                  <p className="text-xs text-muted-foreground">Current streak</p>
+                  <p className="mt-2 text-3xl font-medium leading-none tabular-nums text-foreground">
+                    {streak}d
+                  </p>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {streak === 1
+                      ? "1 consecutive study day"
+                      : `${streak} consecutive study days`}
+                  </p>
+                </div>
+              </div>
+
+              {/* Decks section */}
+              <section>
+                {decks.length > 0 && (
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="text-base font-medium text-foreground">
+                      Decks
+                    </h2>
+                    <div className="flex items-center gap-1 rounded-lg border border-border bg-muted/60 p-1">
+                      {(["all", "language", "knowledge"] as const).map(
+                        (filter) => (
+                          <button
+                            key={filter}
+                            type="button"
+                            onClick={() => setTrackFilter(filter)}
+                            className={cn(
+                              "h-7 rounded-md px-3 text-xs capitalize transition-colors duration-150",
+                              trackFilter === filter
+                                ? "bg-card font-medium text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
+                                : "font-normal text-muted-foreground hover:text-foreground",
+                            )}
+                          >
+                            {filter}
+                          </button>
+                        ),
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {decks.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-border bg-card p-10 text-center">
+                    <p className="text-sm text-muted-foreground">
+                      No decks yet. Create your first deck or generate a learning path.
+                    </p>
+                    <div className="mt-4 flex justify-center gap-2">
+                      <Button asChild className="h-9 rounded-lg px-4 text-sm font-medium">
+                        <Link href="/decks/new">Create deck</Link>
+                      </Button>
+                      <Button
+                        asChild
+                        variant="outline"
+                        className="h-9 rounded-lg px-4 text-sm font-medium"
+                      >
+                        <Link href="/paths">Learning paths</Link>
+                      </Button>
+                    </div>
+                  </div>
+                ) : filteredDecks.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-border bg-card p-10 text-center">
+                    <p className="text-sm text-muted-foreground">
+                      No decks match &ldquo;{searchQuery}&rdquo;
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    {filteredDecks.map((deck) => (
+                      <DeckCard
+                        key={deck.id}
+                        deck={deck}
+                        onEdit={(d) => router.push(`/decks/${d.id}`)}
+                        onDelete={handleDeleteDeck}
+                      />
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
+
+            {/* Right Rail */}
+            <aside className="w-full shrink-0 space-y-4 lg:sticky lg:top-6 lg:w-80">
+              <StreakCalendar
+                streakDays={buildStreakDays(stats?.studyDates ?? [])}
+              />
               {user && (
                 <UserProfileCard
                   user={{
@@ -244,18 +290,16 @@ function DashboardContent() {
                     name: user.name,
                     email: user.email,
                     avatar: profile?.avatar ?? user.avatar ?? undefined,
-                    role: "Member",
-                    streak: stats?.streak ?? 0,
-                    totalCards: stats?.totalCards ?? 0,
-                    studiedToday: stats?.studiedToday ?? 0,
+                    role: user.email,
+                    streak,
+                    totalCards,
+                    studiedToday,
                   }}
                   quote={quote}
                   onLogout={handleLogout}
                 />
               )}
-              {/* Streak Calendar built from real study dates */}
-              <StreakCalendar streakDays={buildStreakDays(stats?.studyDates ?? [])} />
-            </div>
+            </aside>
           </div>
         </div>
       </main>
@@ -268,11 +312,8 @@ export default function HomePage() {
 
   if (isInitializing) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="text-center">
-          <Flame className="h-12 w-12 text-primary mx-auto mb-4 animate-pulse" />
-          <p className="text-muted-foreground">Loading FlashLearn...</p>
-        </div>
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <p className="text-sm text-muted-foreground">Loading FlashLearn</p>
       </div>
     );
   }

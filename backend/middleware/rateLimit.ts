@@ -52,6 +52,23 @@ export const aiLimiter = rateLimit({
   ),
 });
 
+/**
+ * Lighter interactive tutor calls (explain, sentence/Feynman coach, roleplay turns).
+ */
+export const aiInteractiveLimiter = rateLimit({
+  ...common,
+  windowMs: 60 * 60 * 1000,
+  limit: 60,
+  keyGenerator: (req: Request) => {
+    const userId = (req as AuthRequest).userId;
+    if (userId) return `user:${userId}:interactive`;
+    return `ip:${ipKeyGenerator(req.ip ?? "unknown")}:interactive`;
+  },
+  message: jsonMessage(
+    "AI tutor limit reached (60/hour). Try again later.",
+  ),
+});
+
 /** Broad safety net for the rest of the API. */
 export const globalLimiter = rateLimit({
   ...common,

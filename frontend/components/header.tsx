@@ -15,7 +15,7 @@ export function Header({
   onMenuClick,
   searchQuery,
   onSearchChange,
-  searchPlaceholder = "Search decks...",
+  searchPlaceholder = "Search",
 }: HeaderProps) {
   const handleMenuClick = () => {
     if (onMenuClick) {
@@ -29,25 +29,30 @@ export function Header({
   };
 
   return (
-    <header className="flex items-center gap-4 px-4 py-4 md:px-6">
+    <header className="flex h-14 items-center gap-3">
       <Button
         variant="ghost"
         size="icon"
-        className="md:hidden"
+        className="h-9 w-9 rounded-lg md:hidden"
         onClick={handleMenuClick}
       >
-        <Menu className="h-5 w-5" />
+        <Menu className="h-4 w-4" strokeWidth={1.5} />
         <span className="sr-only">Toggle menu</span>
       </Button>
 
-      <div className="relative max-w-md flex-1">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      <div className="relative w-full max-w-sm">
+        <Search
+          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+          strokeWidth={1.5}
+        />
         <Input
           type="search"
           placeholder={searchPlaceholder}
           value={onSearchChange ? (searchQuery ?? "") : undefined}
-          onChange={onSearchChange ? (e) => onSearchChange(e.target.value) : undefined}
-          className="h-10 w-full rounded-xl bg-card pl-10 pr-4 shadow-sm"
+          onChange={
+            onSearchChange ? (e) => onSearchChange(e.target.value) : undefined
+          }
+          className="h-9 w-full rounded-lg border-border bg-card pl-9 pr-3 text-sm shadow-none"
         />
       </div>
     </header>

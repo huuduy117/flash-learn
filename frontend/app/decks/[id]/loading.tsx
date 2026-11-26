@@ -5,7 +5,7 @@ export default function LoadingDeckDetail() {
   return (
     <div className="min-h-screen bg-background">
       <AppSidebar />
-      <main className="md:ml-20">
+      <main className="md:ml-60">
         <div className="p-4 md:p-6 lg:p-8 max-w-4xl mx-auto space-y-8">
           <div className="flex items-center gap-4">
              <Skeleton className="h-10 w-10 rounded-xl" />

@@ -38,6 +38,8 @@ export const config = {
   matcher: [
     "/decks/:path*",
     "/study/:path*",
+    "/paths",
+    "/paths/:path*",
     "/settings/:path*",
     "/login",
     "/register",

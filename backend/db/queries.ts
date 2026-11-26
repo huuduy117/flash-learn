@@ -309,6 +309,61 @@ export const createCard = async (
   }
 };
 
+export interface BulkCardInsertItem {
+  front: string;
+  back: string;
+  difficulty?: string;
+  extras?: CardExtras;
+}
+
+export const createCardsBulk = async (
+  deckId: number,
+  items: BulkCardInsertItem[],
+) => {
+  if (!items || items.length === 0) return [];
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    const inserted: any[] = [];
+
+    for (const item of items) {
+      const extras = item.extras ?? {};
+      const { rows } = await client.query(
+        `INSERT INTO cards (
+           deck_id, front, back, difficulty, ease_factor, repetitions, interval_days, next_review,
+           card_type, hint, explanation, image_url, audio_url, metadata
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, CURRENT_TIMESTAMP, $8, $9, $10, $11, $12, $13::jsonb)
+         RETURNING *`,
+        [
+          deckId,
+          item.front,
+          item.back,
+          item.difficulty || "medium",
+          2.5,
+          0,
+          0,
+          extras.cardType ?? "basic",
+          extras.hint ?? null,
+          extras.explanation ?? null,
+          extras.imageUrl ?? null,
+          extras.audioUrl ?? null,
+          JSON.stringify(extras.metadata ?? {}),
+        ],
+      );
+      if (rows[0]) inserted.push(rows[0]);
+    }
+
+    await client.query("COMMIT");
+    return inserted;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    return logAndRethrow("createCardsBulk", error);
+  } finally {
+    client.release();
+  }
+};
+
 export const getCardsByDeckId = async (deckId: number) => {
   try {
     const { rows } = await db.query(
@@ -751,5 +806,104 @@ export const getStudyStats = async (userId: number) => {
     };
   } catch (error) {
     return logAndRethrow("getStudyStats", error);
+  }
+};
+
+// ─── AI USAGE LOGS & LEARNING PATHS (PHASE 3) ─────────────────────────────────
+
+export const logAiUsage = async (entry: {
+  userId: number;
+  action: string;
+  model?: string | null;
+  promptTokens?: number | null;
+  completionTokens?: number | null;
+  durationMs?: number | null;
+}) => {
+  try {
+    await db.query(
+      `INSERT INTO ai_usage_logs
+         (user_id, action, model, prompt_tokens, completion_tokens, duration_ms)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [
+        entry.userId,
+        entry.action,
+        entry.model ?? null,
+        entry.promptTokens ?? null,
+        entry.completionTokens ?? null,
+        entry.durationMs ?? null,
+      ],
+    );
+  } catch (error) {
+    logger.warn({ err: error, action: entry.action }, "ai_usage_log_skipped");
+  }
+};
+
+export interface SavedLearningPathModule {
+  title: string;
+  topic: string;
+  description: string;
+  objectives: string[];
+  deckId: number;
+  cardCount: number;
+}
+
+export const createLearningPath = async (input: {
+  userId: number;
+  title: string;
+  goal: string;
+  track: DeckType;
+  sourceLang?: string | null;
+  targetLang?: string | null;
+  level?: string | null;
+  overview?: string | null;
+  modules: SavedLearningPathModule[];
+}) => {
+  try {
+    const { rows } = await db.query(
+      `INSERT INTO learning_paths
+         (user_id, title, goal, track, source_lang, target_lang, level, overview, modules)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)
+       RETURNING *`,
+      [
+        input.userId,
+        input.title,
+        input.goal,
+        input.track,
+        input.sourceLang ?? null,
+        input.targetLang ?? null,
+        input.level ?? null,
+        input.overview ?? null,
+        JSON.stringify(input.modules ?? []),
+      ],
+    );
+    return rows[0];
+  } catch (error) {
+    return logAndRethrow("createLearningPath", error);
+  }
+};
+
+export const getLearningPathsByUserId = async (userId: number) => {
+  try {
+    const { rows } = await db.query(
+      `SELECT * FROM learning_paths
+       WHERE user_id = $1
+       ORDER BY created_at DESC, id DESC`,
+      [userId],
+    );
+    return rows || [];
+  } catch (error) {
+    return logAndRethrow("getLearningPathsByUserId", error);
+  }
+};
+
+export const deleteLearningPath = async (id: number, userId: number) => {
+  try {
+    const { rowCount } = await db.query(
+      "DELETE FROM learning_paths WHERE id = $1 AND user_id = $2",
+      [id, userId],
+    );
+    return rowCount ?? 0;
+  } catch (error) {
+    return logAndRethrow("deleteLearningPath", error);
   }
 };

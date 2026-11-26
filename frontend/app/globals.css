@@ -3,79 +3,107 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: oklch(0.98 0.005 285);
-  --foreground: oklch(0.2 0.02 285);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.2 0.02 285);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.2 0.02 285);
-  --primary: oklch(0.55 0.2 285);
-  --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.95 0.02 285);
-  --secondary-foreground: oklch(0.3 0.05 285);
-  --muted: oklch(0.95 0.01 285);
-  --muted-foreground: oklch(0.5 0.02 285);
-  --accent: oklch(0.92 0.03 285);
-  --accent-foreground: oklch(0.3 0.05 285);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(1 0 0);
-  --border: oklch(0.9 0.02 285);
-  --input: oklch(0.92 0.01 285);
-  --ring: oklch(0.55 0.2 285);
-  --chart-1: oklch(0.55 0.2 285);
-  --chart-2: oklch(0.65 0.15 320);
-  --chart-3: oklch(0.6 0.1 250);
-  --chart-4: oklch(0.7 0.12 300);
-  --chart-5: oklch(0.75 0.1 270);
-  --radius: 0.75rem;
-  --sidebar: oklch(0.25 0.05 285);
-  --sidebar-foreground: oklch(0.95 0 0);
-  --sidebar-primary: oklch(0.55 0.2 285);
-  --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.35 0.05 285);
-  --sidebar-accent-foreground: oklch(0.95 0 0);
-  --sidebar-border: oklch(0.35 0.05 285);
-  --sidebar-ring: oklch(0.55 0.2 285);
+  --background: #fafafa;
+  --foreground: #171717;
+  --card: #ffffff;
+  --card-foreground: #171717;
+  --popover: #ffffff;
+  --popover-foreground: #171717;
+  --primary: #b9380c;
+  --primary-foreground: #ffffff;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #171717;
+  --muted: #f4f4f5;
+  --muted-foreground: #666666;
+  --accent: #f0f0f1;
+  --accent-foreground: #171717;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: rgba(23, 23, 23, 0.09);
+  --input: rgba(23, 23, 23, 0.14);
+  --ring: #b9380c;
+  --chart-1: #b9380c;
+  --chart-2: #525252;
+  --chart-3: #737373;
+  --chart-4: #a3a3a3;
+  --chart-5: #d4d4d4;
+  --radius: 0.625rem;
+  --sidebar: #f4f4f5;
+  --sidebar-foreground: #171717;
+  --sidebar-primary: #b9380c;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e9e9ec;
+  --sidebar-accent-foreground: #171717;
+  --sidebar-border: rgba(23, 23, 23, 0.08);
+  --sidebar-ring: #b9380c;
+
+  --ink-accent: #b9380c;
+  --semantic-positive: #16a34a;
+  --semantic-negative: #dc2626;
+
+  /* Warm-paper tokens for public landing */
+  --paper-bg: #f7f4ee;
+  --paper-card: #fdfbf7;
+  --paper-raised: #efe9df;
+  --paper-ink: #1f1b16;
+  --paper-secondary: #5e554a;
+  --paper-muted: #7b7266;
+  --paper-border: rgba(31, 27, 22, 0.1);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dark {
-  --background: oklch(0.18 0.02 285);
-  --foreground: oklch(0.95 0 0);
-  --card: oklch(0.22 0.02 285);
-  --card-foreground: oklch(0.95 0 0);
-  --popover: oklch(0.22 0.02 285);
-  --popover-foreground: oklch(0.95 0 0);
-  --primary: oklch(0.65 0.2 285);
-  --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.28 0.03 285);
-  --secondary-foreground: oklch(0.95 0 0);
-  --muted: oklch(0.28 0.02 285);
-  --muted-foreground: oklch(0.65 0.02 285);
-  --accent: oklch(0.32 0.04 285);
-  --accent-foreground: oklch(0.95 0 0);
-  --destructive: oklch(0.5 0.2 27);
-  --destructive-foreground: oklch(1 0 0);
-  --border: oklch(0.3 0.03 285);
-  --input: oklch(0.28 0.02 285);
-  --ring: oklch(0.65 0.2 285);
-  --chart-1: oklch(0.65 0.2 285);
-  --chart-2: oklch(0.7 0.15 320);
-  --chart-3: oklch(0.65 0.1 250);
-  --chart-4: oklch(0.75 0.12 300);
-  --chart-5: oklch(0.8 0.1 270);
-  --sidebar: oklch(0.2 0.03 285);
-  --sidebar-foreground: oklch(0.95 0 0);
-  --sidebar-primary: oklch(0.65 0.2 285);
-  --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.28 0.04 285);
-  --sidebar-accent-foreground: oklch(0.95 0 0);
-  --sidebar-border: oklch(0.3 0.03 285);
-  --sidebar-ring: oklch(0.65 0.2 285);
+  --background: #141415;
+  --foreground: #ededed;
+  --card: #19191b;
+  --card-foreground: #ededed;
+  --popover: #19191b;
+  --popover-foreground: #ededed;
+  --primary: #e5693d;
+  --primary-foreground: #141415;
+  --secondary: #232325;
+  --secondary-foreground: #ededed;
+  --muted: #232325;
+  --muted-foreground: #85858b;
+  --accent: #232325;
+  --accent-foreground: #ededed;
+  --destructive: #e5484d;
+  --destructive-foreground: #ffffff;
+  --border: rgba(237, 237, 237, 0.08);
+  --input: rgba(237, 237, 237, 0.14);
+  --ring: #e5693d;
+  --chart-1: #e5693d;
+  --chart-2: #a1a1a6;
+  --chart-3: #85858b;
+  --chart-4: #52525b;
+  --chart-5: #3f3f46;
+  --sidebar: #0f0f10;
+  --sidebar-foreground: #ededed;
+  --sidebar-primary: #e5693d;
+  --sidebar-primary-foreground: #141415;
+  --sidebar-accent: #1d1d20;
+  --sidebar-accent-foreground: #ededed;
+  --sidebar-border: rgba(237, 237, 237, 0.08);
+  --sidebar-ring: #e5693d;
+
+  --ink-accent: #f07a4f;
+  --semantic-positive: #4cc38a;
+  --semantic-negative: #e5484d;
+
+  --paper-bg: #161513;
+  --paper-card: #1c1a18;
+  --paper-raised: #262421;
+  --paper-ink: #efe9de;
+  --paper-secondary: #aaa398;
+  --paper-muted: #8a847a;
+  --paper-border: rgba(239, 233, 222, 0.1);
 }
 
 @theme inline {
-  --font-sans: "Geist", "Geist Fallback";
-  --font-mono: "Geist Mono", "Geist Mono Fallback";
+  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display), ui-serif, Georgia, serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -123,6 +151,20 @@
   }
 }
 
+.keycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background-color: var(--muted);
+  padding: 2px 6px;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--muted-foreground);
+}
+
 /* 3D Flip Card Animations */
 .perspective-1000 {
   perspective: 1000px;
@@ -130,6 +172,7 @@
 
 .preserve-3d {
   transform-style: preserve-3d;
+  transition-timing-function: var(--ease-out);
 }
 
 .backface-hidden {

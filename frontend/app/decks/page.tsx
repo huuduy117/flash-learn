@@ -66,7 +66,7 @@ export default function DecksPage() {
     <div className="min-h-screen bg-background">
       <AppSidebar />
 
-      <main className="md:ml-20 p-4 md:p-6 lg:p-8">
+      <main className="md:ml-60 p-4 md:p-6 lg:p-8">
         <div className="max-w-5xl mx-auto">
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">

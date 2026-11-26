@@ -54,7 +54,7 @@ export default function StudyPage() {
     <div className="min-h-screen bg-background">
       <AppSidebar />
 
-      <main className="md:ml-20 p-4 md:p-6 lg:p-8">
+      <main className="md:ml-60 p-4 md:p-6 lg:p-8">
         <div className="max-w-4xl mx-auto">
           {/* Header */}
           <div className="mb-8">

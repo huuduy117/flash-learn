@@ -96,7 +96,7 @@ export default function NewDeckPage() {
     <div className="min-h-screen bg-background">
       <AppSidebar />
       
-      <main className="md:ml-20">
+      <main className="md:ml-60">
         <div className="p-4 md:p-6 lg:p-8 max-w-2xl mx-auto">
           {/* Header */}
           <div className="flex items-center gap-4 mb-8">
@@ -127,7 +127,7 @@ export default function NewDeckPage() {
                         type="button"
                         onClick={() => handleTrackChange('language')}
                         className={cn(
-                          'flex items-start gap-3 rounded-xl border p-4 text-left transition-all cursor-pointer',
+                          'flex items-start gap-3 rounded-xl border p-4 text-left transition-colors duration-150 cursor-pointer',
                           deckType === 'language'
                             ? 'border-primary bg-primary/5 ring-1 ring-primary'
                             : 'border-border hover:bg-muted/50'
@@ -150,7 +150,7 @@ export default function NewDeckPage() {
                         type="button"
                         onClick={() => handleTrackChange('knowledge')}
                         className={cn(
-                          'flex items-start gap-3 rounded-xl border p-4 text-left transition-all cursor-pointer',
+                          'flex items-start gap-3 rounded-xl border p-4 text-left transition-colors duration-150 cursor-pointer',
                           deckType === 'knowledge'
                             ? 'border-primary bg-primary/5 ring-1 ring-primary'
                             : 'border-border hover:bg-muted/50'

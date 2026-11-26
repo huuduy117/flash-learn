@@ -2,6 +2,7 @@ import express from "express";
 import multer from "multer";
 import {
   createCardController,
+  bulkCreateCardsController,
   getCards,
   getCard,
   updateCardController,
@@ -15,6 +16,7 @@ import { authMiddleware } from "../middleware/auth";
 import { validateBody, validateParams } from "../middleware/validate";
 import {
   createCardSchema,
+  bulkCreateCardsSchema,
   updateCardSchema,
   reviewCardSchema,
   idParamSchema,
@@ -33,6 +35,12 @@ router.post(
   authMiddleware,
   validateBody(createCardSchema),
   createCardController,
+);
+router.post(
+  "/bulk",
+  authMiddleware,
+  validateBody(bulkCreateCardsSchema),
+  bulkCreateCardsController,
 );
 router.post(
   "/upload-image",

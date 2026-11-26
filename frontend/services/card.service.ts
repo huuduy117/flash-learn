@@ -47,6 +47,25 @@ export const cardService = {
     }
   },
 
+  async bulkCreateCards(
+    deckId: number,
+    cards: Array<Omit<CreateCardRequest, "deckId">>,
+  ): Promise<{ message: string; count: number; cards: Flashcard[] }> {
+    try {
+      const response = await apiClient.post<{
+        message: string;
+        count: number;
+        cards: Flashcard[];
+      }>("/api/cards/bulk", {
+        deckId,
+        cards,
+      });
+      return response.data;
+    } catch (error) {
+      throw new Error(getErrorMessage(error));
+    }
+  },
+
   async getCards(deckId: number) {
     try {
       const response = await apiClient.get<{

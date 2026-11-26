@@ -134,3 +134,34 @@ CREATE TABLE IF NOT EXISTS refresh_tokens (
 CREATE INDEX IF NOT EXISTS idx_refresh_tokens_user_id ON refresh_tokens(user_id);
 CREATE INDEX IF NOT EXISTS idx_refresh_tokens_family_id ON refresh_tokens(family_id);
 CREATE INDEX IF NOT EXISTS idx_refresh_tokens_expires_at ON refresh_tokens(expires_at);
+
+-- Learning Paths (Phase 3)
+CREATE TABLE IF NOT EXISTS learning_paths (
+  id SERIAL PRIMARY KEY,
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE,
+  title VARCHAR(255) NOT NULL,
+  goal TEXT NOT NULL,
+  track TEXT NOT NULL CHECK(track IN ('language', 'knowledge')) DEFAULT 'knowledge',
+  source_lang VARCHAR(16) NULL,
+  target_lang VARCHAR(16) NULL,
+  level VARCHAR(32) NULL,
+  overview TEXT NULL,
+  modules JSONB NOT NULL DEFAULT '[]'::jsonb,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_learning_paths_user_id ON learning_paths(user_id, created_at);
+
+-- AI Usage Logs (Phase 3)
+CREATE TABLE IF NOT EXISTS ai_usage_logs (
+  id SERIAL PRIMARY KEY,
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE,
+  action TEXT NOT NULL,
+  model VARCHAR(120) NULL,
+  prompt_tokens INT NULL,
+  completion_tokens INT NULL,
+  duration_ms INT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_ai_usage_logs_user_created ON ai_usage_logs(user_id, created_at);

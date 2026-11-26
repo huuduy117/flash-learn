@@ -20,4 +20,8 @@ export const queryKeys = {
     all: ["user"] as const,
     me: () => [...queryKeys.user.all, "me"] as const,
   },
+  paths: {
+    all: ["paths"] as const,
+    list: () => [...queryKeys.paths.all, "list"] as const,
+  },
 };

@@ -92,3 +92,121 @@ export interface StreakDay {
   date: Date;
   studied: boolean;
 }
+
+export type AiExplainStyle = "eli5" | "examples" | "compare" | "mnemonic";
+export type AiCoachMode = "sentence" | "feynman";
+
+export interface DraftFlashcard {
+  front: string;
+  back: string;
+  cardType?: CardType;
+  difficulty?: "easy" | "medium" | "hard";
+  hint?: string | null;
+  explanation?: string | null;
+  metadata?: CardMetadata;
+}
+
+export interface AiPreviewResponse {
+  message: string;
+  model: string;
+  summary: string;
+  fileName?: string;
+  fileType?: "txt" | "md" | "pdf";
+  truncated?: boolean;
+  cards: DraftFlashcard[];
+}
+
+export interface AiExplainResponse {
+  model: string;
+  style: AiExplainStyle;
+  title: string;
+  explanation: string;
+  keyPoints: string[];
+  examples: string[];
+}
+
+export interface AiCoachResponse {
+  model: string;
+  mode: AiCoachMode;
+  score: number;
+  verdict: "excellent" | "good" | "needs_work";
+  strengths: string[];
+  improvements: string[];
+  correctedOrIdeal: string;
+  tips: string[];
+}
+
+export interface AiRoleplayMessage {
+  role: "user" | "assistant";
+  content: string;
+  translation?: string;
+  feedback?: string;
+}
+
+export interface AiRoleplaySuggestedCard {
+  front: string;
+  back: string;
+  phonetic?: string;
+  exampleSentence?: string;
+}
+
+export interface AiRoleplayResponse {
+  model: string;
+  reply: string;
+  translation?: string;
+  feedback?: string;
+  suggestedCards: AiRoleplaySuggestedCard[];
+}
+
+export interface LearningPathModuleCardDraft {
+  front: string;
+  back: string;
+  phonetic?: string;
+  partOfSpeech?: string;
+  exampleSentence?: string;
+  exampleTranslation?: string;
+  hint?: string;
+  explanation?: string;
+  cardType?: CardType;
+}
+
+export interface LearningPathModuleDraft {
+  title: string;
+  topic: string;
+  description: string;
+  objectives: string[];
+  cards: LearningPathModuleCardDraft[];
+}
+
+export interface GeneratedLearningPath {
+  title: string;
+  goal: string;
+  track: DeckType;
+  sourceLang?: string | null;
+  targetLang?: string | null;
+  level?: string | null;
+  overview: string;
+  modules: LearningPathModuleDraft[];
+}
+
+export interface SavedLearningPathModule {
+  title: string;
+  topic: string;
+  description: string;
+  objectives: string[];
+  deckId: number;
+  cardCount: number;
+}
+
+export interface SavedLearningPath {
+  id: string;
+  title: string;
+  goal: string;
+  track: DeckType;
+  sourceLang?: string | null;
+  targetLang?: string | null;
+  level?: string | null;
+  overview: string;
+  modules: SavedLearningPathModule[];
+  createdAt: string | Date;
+}

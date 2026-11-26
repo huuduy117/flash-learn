@@ -2,6 +2,7 @@ import { Response } from "express";
 import { AuthRequest } from "../middleware/auth";
 import {
   createCard,
+  createCardsBulk,
   getCardsByDeckId,
   getDueCardsByDeckId,
   getAllDueCardsByUserId,
@@ -21,6 +22,7 @@ import {
 import { getSupabaseClient } from "./user.controller";
 import { logger } from "../logger";
 import type {
+  BulkCreateCardsInput,
   CreateCardInput,
   UpdateCardInput,
   ReviewCardInput,
@@ -32,7 +34,7 @@ type Difficulty = (typeof DIFFICULTIES)[number];
 const mapDifficulty = (value: unknown): Difficulty =>
   DIFFICULTIES.includes(value as Difficulty) ? (value as Difficulty) : "medium";
 
-const mapCard = (c: any) => ({
+export const mapCard = (c: any) => ({
   id: String(c.id),
   deckId: String(c.deck_id),
   front: c.front,
@@ -112,6 +114,61 @@ export const createCardController = async (req: AuthRequest, res: Response) => {
     return res
       .status(500)
       .json({ message: "Failed to create card", code: "CREATE_CARD_FAILED" });
+  }
+};
+
+export const bulkCreateCardsController = async (
+  req: AuthRequest,
+  res: Response,
+) => {
+  try {
+    const userId = req.userId;
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorized", code: "NO_TOKEN" });
+    }
+
+    const { deckId, cards } = req.body as BulkCreateCardsInput;
+    const deck = await getDeckById(deckId);
+    if (!deck || deck.user_id !== userId) {
+      return res.status(403).json({ message: "Forbidden", code: "FORBIDDEN" });
+    }
+
+    const defaultCardType =
+      deck.deck_type === "language" ? "vocabulary" : "concept";
+
+    const items = cards.map((card) => ({
+      front: card.front,
+      back: card.back,
+      difficulty: card.difficulty ?? "medium",
+      extras: {
+        cardType: normalizeCardType(card.cardType, defaultCardType),
+        hint: normalizeOptionalText(card.hint, 1000),
+        explanation: normalizeOptionalText(card.explanation, 4000),
+        imageUrl: normalizeOptionalText(card.imageUrl, 1000),
+        audioUrl: normalizeOptionalText(card.audioUrl, 1000),
+        metadata: normalizeCardMetadata(card.metadata),
+      },
+    }));
+
+    const rows = await createCardsBulk(deckId, items);
+    const createdCards = rows.map(mapCard);
+
+    logger.info(
+      { userId, deckId, count: createdCards.length },
+      "cards_bulk_created",
+    );
+
+    return res.status(201).json({
+      message: `Successfully saved ${createdCards.length} cards`,
+      count: createdCards.length,
+      cards: createdCards,
+    });
+  } catch (error) {
+    logger.error({ err: error, userId: req.userId }, "bulk_create_cards_failed");
+    return res.status(500).json({
+      message: "Failed to save cards",
+      code: "BULK_CREATE_CARDS_FAILED",
+    });
   }
 };
 

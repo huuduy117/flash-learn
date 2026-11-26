@@ -156,6 +156,150 @@ export const aiGenerateSchema = z.object({
 });
 export type AiGenerateInput = z.infer<typeof aiGenerateSchema>;
 
+export const AI_EXPLAIN_STYLES = [
+  "eli5",
+  "examples",
+  "compare",
+  "mnemonic",
+] as const;
+export const aiExplainStyleSchema = z.enum(AI_EXPLAIN_STYLES);
+export type AiExplainStyleInput = z.infer<typeof aiExplainStyleSchema>;
+
+export const AI_COACH_MODES = ["sentence", "feynman"] as const;
+export const aiCoachModeSchema = z.enum(AI_COACH_MODES);
+export type AiCoachModeInput = z.infer<typeof aiCoachModeSchema>;
+
+export const draftCardInputSchema = z.object({
+  front: z
+    .string()
+    .trim()
+    .min(1, "Front is required")
+    .max(500, "Front must be at most 500 characters"),
+  back: z
+    .string()
+    .trim()
+    .min(1, "Back is required")
+    .max(2000, "Back must be at most 2000 characters"),
+  difficulty: difficultySchema.optional().default("medium"),
+  cardType: cardTypeSchema.optional(),
+  hint: z.string().trim().max(1000).nullable().optional(),
+  explanation: z.string().trim().max(4000).nullable().optional(),
+  imageUrl: z.string().trim().max(1000).nullable().optional(),
+  audioUrl: z.string().trim().max(1000).nullable().optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
+});
+export type DraftCardInput = z.infer<typeof draftCardInputSchema>;
+
+export const bulkCreateCardsSchema = z.object({
+  deckId: z.coerce.number().int().positive("Deck id must be a positive integer"),
+  cards: z
+    .array(draftCardInputSchema)
+    .min(1, "At least one card is required")
+    .max(25, "At most 25 cards can be created at once"),
+});
+export type BulkCreateCardsInput = z.infer<typeof bulkCreateCardsSchema>;
+
+export const aiPreviewSchema = z
+  .object({
+    deckId: z.coerce.number().int().positive("Deck id must be a positive integer"),
+    mode: z.enum(["topic", "text"]),
+    topic: z.string().trim().max(500).optional(),
+    sourceText: z.string().trim().max(20000).optional(),
+    count: z.coerce.number().int().min(1).max(15).optional().default(5),
+  })
+  .refine(
+    (val) =>
+      val.mode === "topic"
+        ? (val.topic?.trim().length ?? 0) >= 2
+        : (val.sourceText?.trim().length ?? 0) >= 20,
+    {
+      message:
+        "Provide a topic (at least 2 chars) or source text (at least 20 chars)",
+    },
+  );
+export type AiPreviewInput = z.infer<typeof aiPreviewSchema>;
+
+export const aiExplainCardSchema = z.object({
+  cardId: z.coerce.number().int().positive("Card id must be a positive integer"),
+  style: aiExplainStyleSchema,
+});
+export type AiExplainCardInput = z.infer<typeof aiExplainCardSchema>;
+
+export const aiCoachEvaluateSchema = z.object({
+  cardId: z.coerce.number().int().positive("Card id must be a positive integer"),
+  mode: aiCoachModeSchema,
+  userResponse: z
+    .string()
+    .trim()
+    .min(3, "Response must be at least 3 characters")
+    .max(2000, "Response must be at most 2000 characters"),
+});
+export type AiCoachEvaluateInput = z.infer<typeof aiCoachEvaluateSchema>;
+
+export const aiRoleplayMessageSchema = z.object({
+  role: z.enum(["user", "assistant"]),
+  content: z
+    .string()
+    .trim()
+    .min(1, "Message content is required")
+    .max(1500, "Message must be at most 1500 characters"),
+});
+
+export const aiRoleplaySchema = z.object({
+  deckId: z.coerce.number().int().positive("Deck id must be a positive integer"),
+  scenario: z.string().trim().max(300).optional(),
+  messages: z.array(aiRoleplayMessageSchema).max(20).optional().default([]),
+});
+export type AiRoleplayInput = z.infer<typeof aiRoleplaySchema>;
+
+export const aiLearningPathSchema = z.object({
+  goal: z
+    .string()
+    .trim()
+    .min(3, "Goal must be at least 3 characters")
+    .max(300, "Goal must be at most 300 characters"),
+  track: deckTypeSchema,
+  sourceLang: z.string().trim().max(16).nullable().optional(),
+  targetLang: z.string().trim().max(16).nullable().optional(),
+  level: z.string().trim().max(32).nullable().optional(),
+  moduleCount: z.coerce.number().int().min(2).max(6).optional().default(4),
+});
+export type AiLearningPathInput = z.infer<typeof aiLearningPathSchema>;
+
+export const learningPathModuleCardSchema = z.object({
+  front: z.string().trim().min(1).max(500),
+  back: z.string().trim().min(1).max(2000),
+  phonetic: z.string().trim().max(120).optional(),
+  partOfSpeech: z.string().trim().max(40).optional(),
+  exampleSentence: z.string().trim().max(500).optional(),
+  exampleTranslation: z.string().trim().max(500).optional(),
+  hint: z.string().trim().max(1000).optional(),
+  explanation: z.string().trim().max(4000).optional(),
+});
+
+export const applyLearningPathSchema = z.object({
+  title: z.string().trim().min(1, "Title is required").max(255),
+  goal: z.string().trim().min(1, "Goal is required").max(500),
+  track: deckTypeSchema,
+  sourceLang: z.string().trim().max(16).nullable().optional(),
+  targetLang: z.string().trim().max(16).nullable().optional(),
+  level: z.string().trim().max(32).nullable().optional(),
+  overview: z.string().trim().max(2000).optional().default(""),
+  modules: z
+    .array(
+      z.object({
+        title: z.string().trim().min(1).max(200),
+        topic: z.string().trim().min(1).max(255),
+        description: z.string().trim().max(1000).optional().default(""),
+        objectives: z.array(z.string().trim().max(250)).max(6).optional().default([]),
+        cards: z.array(learningPathModuleCardSchema).max(15).optional().default([]),
+      }),
+    )
+    .min(1, "At least one module is required")
+    .max(6),
+});
+export type ApplyLearningPathInput = z.infer<typeof applyLearningPathSchema>;
+
 export const idParamSchema = z.object({
   id: z.coerce.number().int().positive("Id must be a positive integer"),
 });
