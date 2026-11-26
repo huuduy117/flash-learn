@@ -4,6 +4,7 @@ import { getErrorMessage } from "@/lib/error-handler";
 export interface StudyStats {
   streak: number;
   totalCards: number;
+  totalDueCards?: number;
   studiedToday: number;
   studyDates: string[]; // "YYYY-MM-DD" strings, last 30 days
   lastStudyDate: string | null;
@@ -57,6 +58,7 @@ export const sessionService = {
       return {
         streak: 0,
         totalCards: 0,
+        totalDueCards: 0,
         studiedToday: 0,
         studyDates: [],
         lastStudyDate: null,

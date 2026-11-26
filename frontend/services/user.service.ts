@@ -50,4 +50,13 @@ export const userService = {
       throw new Error(getErrorMessage(error));
     }
   },
+
+  /** DELETE /api/users/me — permanently delete the authenticated user account */
+  async deleteMe(): Promise<void> {
+    try {
+      await apiClient.delete("/api/users/me");
+    } catch (error) {
+      throw new Error(getErrorMessage(error));
+    }
+  },
 };

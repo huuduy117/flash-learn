@@ -20,7 +20,6 @@ export function proxy(req: NextRequest) {
 
 export const config = {
   matcher: [
-    "/",
     "/decks/:path*",
     "/study/:path*",
     "/settings/:path*",

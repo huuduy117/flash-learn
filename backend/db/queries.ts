@@ -1,4 +1,10 @@
 import { db } from "./index";
+import {
+  calculateNextReview,
+  normalizeCardState,
+  ReviewRating,
+} from "../services/srs.service";
+import { CardMetadata, CardType, DeckType } from "../services/content.service";
 
 // USER QUERIES
 export const createUser = async (
@@ -73,18 +79,57 @@ export const updateUserAvatar = async (id: number, avatarUrl: string) => {
   }
 };
 
+export const deleteUserById = async (id: number) => {
+  try {
+    const { rowCount } = await db.query("DELETE FROM users WHERE id = $1", [
+      id,
+    ]);
+    return rowCount ?? 0;
+  } catch (error) {
+    console.error("Error deleting user:", error);
+    throw new Error("Database query failed");
+  }
+};
+
 // DECK QUERIES
+export interface DeckExtras {
+  deckType?: DeckType;
+  sourceLang?: string | null;
+  targetLang?: string | null;
+  level?: string | null;
+  tags?: string[];
+  isPublic?: boolean;
+}
+
 export const createDeck = async (
   userId: number,
   name: string,
   topic: string,
   description?: string,
   color?: string,
+  extras: DeckExtras = {},
 ) => {
   try {
     const { rows } = await db.query(
-      "INSERT INTO decks (user_id, name, topic, description, color) VALUES ($1, $2, $3, $4, $5) RETURNING id",
-      [userId, name, topic || null, description || null, color || null],
+      `INSERT INTO decks (
+         user_id, name, topic, description, color,
+         deck_type, source_lang, target_lang, level, tags, is_public
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       RETURNING id`,
+      [
+        userId,
+        name,
+        topic || null,
+        description || null,
+        color || null,
+        extras.deckType ?? "knowledge",
+        extras.sourceLang ?? null,
+        extras.targetLang ?? null,
+        extras.level ?? null,
+        extras.tags ?? [],
+        extras.isPublic ?? false,
+      ],
     );
     return { insertId: rows[0].id, ...rows[0] };
   } catch (error) {
@@ -95,7 +140,21 @@ export const createDeck = async (
 
 export const getDecksByUserId = async (userId: number) => {
   const { rows } = await db.query(
-    `SELECT d.*, COUNT(DISTINCT c.id) as "cardCount", MAX(ss.created_at) as "lastStudied"
+    `SELECT d.*,
+       COUNT(DISTINCT c.id) as "cardCount",
+       COUNT(DISTINCT CASE
+         WHEN c.id IS NOT NULL AND (c.repetitions = 0 OR c.next_review IS NULL OR c.next_review <= CURRENT_TIMESTAMP)
+         THEN c.id
+       END) as "dueCount",
+       COUNT(DISTINCT CASE
+         WHEN c.id IS NOT NULL AND c.state = 'new'
+         THEN c.id
+       END) as "newCount",
+       COUNT(DISTINCT CASE
+         WHEN c.id IS NOT NULL AND c.interval_days >= 21
+         THEN c.id
+       END) as "masteredCount",
+       MAX(ss.created_at) as "lastStudied"
      FROM decks d
      LEFT JOIN cards c ON d.id = c.deck_id
      LEFT JOIN study_sessions ss ON d.id = ss.deck_id
@@ -109,7 +168,22 @@ export const getDecksByUserId = async (userId: number) => {
 
 export const getDeckById = async (id: number) => {
   const { rows } = await db.query(
-    `SELECT d.*, COUNT(DISTINCT c.id) as "cardCount", MAX(ss.created_at) as "lastStudied" FROM decks d
+    `SELECT d.*,
+       COUNT(DISTINCT c.id) as "cardCount",
+       COUNT(DISTINCT CASE
+         WHEN c.id IS NOT NULL AND (c.repetitions = 0 OR c.next_review IS NULL OR c.next_review <= CURRENT_TIMESTAMP)
+         THEN c.id
+       END) as "dueCount",
+       COUNT(DISTINCT CASE
+         WHEN c.id IS NOT NULL AND c.state = 'new'
+         THEN c.id
+       END) as "newCount",
+       COUNT(DISTINCT CASE
+         WHEN c.id IS NOT NULL AND c.interval_days >= 21
+         THEN c.id
+       END) as "masteredCount",
+       MAX(ss.created_at) as "lastStudied"
+     FROM decks d
      LEFT JOIN cards c ON d.id = c.deck_id
      LEFT JOIN study_sessions ss ON d.id = ss.deck_id
      WHERE d.id = $1
@@ -125,10 +199,35 @@ export const updateDeck = async (
   topic: string,
   description?: string,
   color?: string,
+  extras: DeckExtras = {},
 ) => {
   const { rowCount } = await db.query(
-    "UPDATE decks SET name = $1, topic = $2, description = $3, color = $4 WHERE id = $5",
-    [name, topic || null, description || null, color || null, id],
+    `UPDATE decks SET
+       name = $1,
+       topic = $2,
+       description = $3,
+       color = $4,
+       deck_type = COALESCE($5, deck_type),
+       source_lang = $6,
+       target_lang = $7,
+       level = $8,
+       tags = COALESCE($9, tags),
+       is_public = COALESCE($10, is_public),
+       updated_at = CURRENT_TIMESTAMP
+     WHERE id = $11`,
+    [
+      name,
+      topic || null,
+      description || null,
+      color || null,
+      extras.deckType ?? null,
+      extras.sourceLang ?? null,
+      extras.targetLang ?? null,
+      extras.level ?? null,
+      extras.tags ?? null,
+      typeof extras.isPublic === "boolean" ? extras.isPublic : null,
+      id,
+    ],
   );
   return rowCount;
 };
@@ -139,19 +238,47 @@ export const deleteDeck = async (id: number) => {
 };
 
 // CARD QUERIES
+export interface CardExtras {
+  cardType?: CardType;
+  hint?: string | null;
+  explanation?: string | null;
+  imageUrl?: string | null;
+  audioUrl?: string | null;
+  metadata?: CardMetadata;
+}
+
 export const createCard = async (
   deckId: number,
   front: string,
   back: string,
   difficulty: string = "medium",
+  extras: CardExtras = {},
 ) => {
   // Due immediately: cards just created (manually or via AI) must be
   // studyable right away, not queued for tomorrow.
   const nextReview = new Date();
 
   const { rows } = await db.query(
-    "INSERT INTO cards (deck_id, front, back, difficulty, ease_factor, next_review) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
-    [deckId, front, back, difficulty, 2.5, nextReview],
+    `INSERT INTO cards (
+       deck_id, front, back, difficulty, ease_factor, next_review,
+       card_type, hint, explanation, image_url, audio_url, metadata
+     )
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb)
+     RETURNING id`,
+    [
+      deckId,
+      front,
+      back,
+      difficulty,
+      2.5,
+      nextReview,
+      extras.cardType ?? "basic",
+      extras.hint ?? null,
+      extras.explanation ?? null,
+      extras.imageUrl ?? null,
+      extras.audioUrl ?? null,
+      JSON.stringify(extras.metadata ?? {}),
+    ],
   );
   return { insertId: rows[0].id, ...rows[0] };
 };
@@ -178,6 +305,24 @@ export const getDueCardsByDeckId = async (deckId: number) => {
   return rows || [];
 };
 
+export const getAllDueCardsByUserId = async (
+  userId: number,
+  limit: number = 100,
+) => {
+  const safeLimit = Math.min(Math.max(Math.floor(limit) || 100, 1), 200);
+  const { rows } = await db.query(
+    `SELECT c.*, d.name AS deck_name, d.deck_type, d.source_lang, d.target_lang
+     FROM cards c
+     INNER JOIN decks d ON c.deck_id = d.id
+     WHERE d.user_id = $1
+       AND (c.repetitions = 0 OR c.next_review IS NULL OR c.next_review <= CURRENT_TIMESTAMP)
+     ORDER BY c.next_review ASC NULLS FIRST, c.id ASC
+     LIMIT $2`,
+    [userId, safeLimit],
+  );
+  return rows || [];
+};
+
 export const getCardById = async (id: number) => {
   const { rows } = await db.query("SELECT * FROM cards WHERE id = $1", [id]);
   return rows[0] ?? null;
@@ -188,10 +333,41 @@ export const updateCard = async (
   front: string,
   back: string,
   difficulty?: string,
+  extras?: CardExtras,
 ) => {
+  if (!extras) {
+    const { rowCount } = await db.query(
+      `UPDATE cards SET front = $1, back = $2, difficulty = $3, updated_at = CURRENT_TIMESTAMP WHERE id = $4`,
+      [front, back, difficulty || "medium", id],
+    );
+    return rowCount;
+  }
+
   const { rowCount } = await db.query(
-    `UPDATE cards SET front = $1, back = $2, difficulty = $3 WHERE id = $4`,
-    [front, back, difficulty || "medium", id],
+    `UPDATE cards SET
+       front = $1,
+       back = $2,
+       difficulty = $3,
+       card_type = COALESCE($4, card_type),
+       hint = $5,
+       explanation = $6,
+       image_url = $7,
+       audio_url = $8,
+       metadata = COALESCE($9::jsonb, metadata),
+       updated_at = CURRENT_TIMESTAMP
+     WHERE id = $10`,
+    [
+      front,
+      back,
+      difficulty || "medium",
+      extras.cardType ?? null,
+      extras.hint ?? null,
+      extras.explanation ?? null,
+      extras.imageUrl ?? null,
+      extras.audioUrl ?? null,
+      extras.metadata ? JSON.stringify(extras.metadata) : null,
+      id,
+    ],
   );
   return rowCount;
 };
@@ -201,12 +377,16 @@ export const deleteCard = async (id: number) => {
   return rowCount;
 };
 
-export const updateCardReview = async (cardId: number, difficulty: string) => {
-  // Get current card data
+export const updateCardReview = async (
+  cardId: number,
+  userId: number,
+  rating: ReviewRating,
+  responseTimeMs: number | null = null,
+) => {
   const {
     rows: [card],
   } = await db.query(
-    "SELECT repetitions, ease_factor FROM cards WHERE id = $1",
+    "SELECT deck_id, repetitions, ease_factor, interval_days, lapses, state FROM cards WHERE id = $1",
     [cardId],
   );
 
@@ -214,66 +394,57 @@ export const updateCardReview = async (cardId: number, difficulty: string) => {
     throw new Error("Card not found");
   }
 
-  const currentRepetitions = Number(card.repetitions) || 0;
-  const currentEaseFactor = Number(card.ease_factor) || 2.5;
+  const schedule = calculateNextReview(
+    {
+      repetitions: Number(card.repetitions) || 0,
+      easeFactor: Number(card.ease_factor) || 2.5,
+      intervalDays: Number(card.interval_days) || 0,
+      lapses: Number(card.lapses) || 0,
+      state: normalizeCardState(card.state),
+    },
+    rating,
+  );
 
-  // Map difficulty to SM-2 quality (0-5)
-  const qualityMap: { [key: string]: number } = {
-    hard: 1,
-    medium: 3,
-    easy: 5,
-  };
-  const quality = qualityMap[difficulty] || 3;
-
-  // Calculate new ease factor: EF' = EF + (0.1 - (5-q)*(0.08+(5-q)*0.02))
-  let newEaseFactor =
-    currentEaseFactor + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02));
-  if (Number.isNaN(newEaseFactor)) {
-    newEaseFactor = 2.5;
-  }
-  newEaseFactor = Math.max(1.3, newEaseFactor); // Minimum EF is 1.3
-
-  // Calculate new repetitions
-  const newRepetitions = currentRepetitions + 1;
-
-  // Calculate interval (in days)
-  let interval: number;
-  if (newRepetitions === 1) {
-    interval = 1;
-  } else if (newRepetitions === 2) {
-    interval = 6;
-  } else {
-    // For repetitions > 2, we need previous interval
-    // Since we don't store it, approximate based on current repetitions
-    // This is a simplification; in full SM-2, you'd store previous interval
-    const prevInterval =
-      newRepetitions === 3
-        ? 6
-        : 6 * Math.pow(currentEaseFactor, newRepetitions - 3);
-    interval = prevInterval * newEaseFactor;
-  }
-
-  // Guard against invalid interval calculation
-  if (!Number.isFinite(interval) || interval <= 0) {
-    interval = 1;
-  }
-
-  // Calculate next review date
-  const nextReview = new Date();
-  nextReview.setDate(nextReview.getDate() + Math.round(interval));
-
-  // Update card
-  const { rowCount } = await db.query(
+  await db.query(
     `UPDATE cards SET
        difficulty = $1,
        repetitions = $2,
        ease_factor = $3,
-       next_review = $4
-     WHERE id = $5`,
-    [difficulty, newRepetitions, newEaseFactor, nextReview, cardId],
+       interval_days = $4,
+       lapses = $5,
+       state = $6,
+       last_reviewed_at = CURRENT_TIMESTAMP,
+       next_review = $7,
+       updated_at = CURRENT_TIMESTAMP
+     WHERE id = $8`,
+    [
+      schedule.difficulty,
+      schedule.repetitions,
+      schedule.easeFactor,
+      schedule.intervalDays,
+      schedule.lapses,
+      schedule.state,
+      schedule.nextReview,
+      cardId,
+    ],
   );
 
-  return rowCount;
+  await db.query(
+    `INSERT INTO review_logs
+       (user_id, card_id, deck_id, rating, interval_days, ease_factor, response_time_ms)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [
+      userId,
+      cardId,
+      card.deck_id,
+      schedule.rating,
+      schedule.intervalDays,
+      schedule.easeFactor,
+      responseTimeMs,
+    ],
+  );
+
+  return schedule;
 };
 
 // ─── STUDY SESSION QUERIES ────────────────────────────────────────────────────
@@ -348,27 +519,41 @@ export const getStudyStats = async (userId: number) => {
   const user = userRows[0];
 
   const { rows: cardCountRows } = await db.query(
-    `SELECT COUNT(c.id) as "totalCards"
+    `SELECT
+       COUNT(c.id) as "totalCards",
+       COUNT(CASE
+         WHEN c.repetitions = 0 OR c.next_review IS NULL OR c.next_review <= CURRENT_TIMESTAMP
+         THEN 1
+       END) as "totalDueCards"
      FROM cards c
      INNER JOIN decks d ON c.deck_id = d.id
      WHERE d.user_id = $1`,
     [userId],
   );
   const totalCards = Number(cardCountRows[0]?.totalCards ?? 0);
+  const totalDueCards = Number(cardCountRows[0]?.totalDueCards ?? 0);
 
   const { rows: todayRows } = await db.query(
     `SELECT COUNT(*) as "studiedToday"
-     FROM study_sessions
-     WHERE user_id = $1 AND created_at::date = CURRENT_DATE`,
+     FROM review_logs
+     WHERE user_id = $1 AND reviewed_at::date = CURRENT_DATE`,
     [userId],
   );
   const studiedToday = Number(todayRows[0]?.studiedToday ?? 0);
 
   const { rows: dateRows } = await db.query(
-    `SELECT DISTINCT TO_CHAR(created_at, 'YYYY-MM-DD') as study_date
-     FROM study_sessions
-     WHERE user_id = $1
-       AND created_at >= (CURRENT_DATE - INTERVAL '30 days')
+    `SELECT DISTINCT study_date
+     FROM (
+       SELECT TO_CHAR(created_at, 'YYYY-MM-DD') as study_date
+       FROM study_sessions
+       WHERE user_id = $1
+         AND created_at >= (CURRENT_DATE - INTERVAL '30 days')
+       UNION
+       SELECT TO_CHAR(reviewed_at, 'YYYY-MM-DD') as study_date
+       FROM review_logs
+       WHERE user_id = $1
+         AND reviewed_at >= (CURRENT_DATE - INTERVAL '30 days')
+     ) dates
      ORDER BY study_date DESC`,
     [userId],
   );
@@ -378,6 +563,7 @@ export const getStudyStats = async (userId: number) => {
     streak: user?.streak ?? 0,
     lastStudyDate: user?.last_study_date ?? null,
     totalCards,
+    totalDueCards,
     studiedToday,
     studyDates,
   };

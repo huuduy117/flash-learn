@@ -1,11 +1,6 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Prevent TypeScript errors from failing the Vercel build
-  typescript: {
-    ignoreBuildErrors: true,
-  },
-
   // Required for Next.js image optimization to work without a paid plan
   images: {
     unoptimized: true,

@@ -1,5 +1,11 @@
 import apiClient from "@/lib/api-client";
-import { Flashcard } from "@/lib/types";
+import {
+  CardMetadata,
+  CardType,
+  Flashcard,
+  ReviewRating,
+  StudyCardItem,
+} from "@/lib/types";
 import { getErrorMessage } from "@/lib/error-handler";
 
 export interface CreateCardRequest {
@@ -7,12 +13,24 @@ export interface CreateCardRequest {
   front: string;
   back: string;
   difficulty?: "easy" | "medium" | "hard";
+  cardType?: CardType;
+  hint?: string | null;
+  explanation?: string | null;
+  imageUrl?: string | null;
+  audioUrl?: string | null;
+  metadata?: CardMetadata;
 }
 
 export interface UpdateCardRequest {
   front: string;
   back: string;
   difficulty?: "easy" | "medium" | "hard";
+  cardType?: CardType;
+  hint?: string | null;
+  explanation?: string | null;
+  imageUrl?: string | null;
+  audioUrl?: string | null;
+  metadata?: CardMetadata;
 }
 
 export const cardService = {
@@ -53,6 +71,18 @@ export const cardService = {
     }
   },
 
+  async getTodayDueCards(limit: number = 100): Promise<StudyCardItem[]> {
+    try {
+      const response = await apiClient.get<{
+        message: string;
+        cards: StudyCardItem[];
+      }>("/api/cards/due/today", { params: { limit } });
+      return response.data.cards;
+    } catch (error) {
+      throw new Error(getErrorMessage(error));
+    }
+  },
+
   async getCard(id: number) {
     try {
       const response = await apiClient.get(`/api/cards/${id}`);
@@ -84,12 +114,30 @@ export const cardService = {
     }
   },
 
-  async reviewCard(id: number, difficulty: "easy" | "medium" | "hard") {
+  async reviewCard(id: number, rating: ReviewRating, responseTimeMs?: number) {
     try {
       const response = await apiClient.post(`/api/cards/${id}/review`, {
-        difficulty,
+        rating,
+        responseTimeMs,
       });
       return response.data;
+    } catch (error) {
+      throw new Error(getErrorMessage(error));
+    }
+  },
+
+  async uploadImage(file: File): Promise<string> {
+    try {
+      const formData = new FormData();
+      formData.append("image", file);
+      const response = await apiClient.post<{ imageUrl: string }>(
+        "/api/cards/upload-image",
+        formData,
+        {
+          headers: { "Content-Type": "multipart/form-data" },
+        },
+      );
+      return response.data.imageUrl;
     } catch (error) {
       throw new Error(getErrorMessage(error));
     }

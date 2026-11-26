@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { deckService } from '@/services/deck.service'
+import { deckService, type CreateDeckRequest } from '@/services/deck.service'
 import { queryKeys } from '@/lib/query-keys'
 import type { Deck } from '@/lib/types'
 
@@ -13,7 +13,7 @@ export function useDecks() {
 export function useCreateDeck() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (data: { name: string; topic?: string; description?: string; color?: string }) =>
+    mutationFn: (data: CreateDeckRequest) =>
       deckService.createDeck(data),
     onSuccess: () => {
       // Refetch the list in the background so the new deck shows right away

@@ -1,4 +1,5 @@
 import apiClient from "@/lib/api-client";
+import type { CardMetadata, CardState, CardType } from "@/lib/types";
 
 export interface GenerateCardsRequest {
   deckId: number;
@@ -14,9 +15,18 @@ export interface GenerateCardsResponse {
     deckId: string;
     front: string;
     back: string;
+    cardType?: CardType;
+    hint?: string | null;
+    explanation?: string | null;
+    imageUrl?: string | null;
+    audioUrl?: string | null;
+    metadata?: CardMetadata;
     difficulty: string;
     repetitions: number;
     easeFactor: number;
+    intervalDays?: number;
+    lapses?: number;
+    state?: CardState;
     nextReview: string | null;
     createdAt: string;
   }>;

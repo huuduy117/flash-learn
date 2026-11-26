@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/auth-context";
 import { useDecks, useDeleteDeck } from "@/hooks/use-decks";
-import { Deck } from "@/lib/types";
+import { Deck, DeckType } from "@/lib/types";
 
 export default function DecksPage() {
   const router = useRouter();
@@ -19,6 +19,7 @@ export default function DecksPage() {
   const deleteDeckMutation = useDeleteDeck();
   const loading = isInitializing || isDecksLoading;
   const [searchQuery, setSearchQuery] = useState("");
+  const [trackFilter, setTrackFilter] = useState<"all" | DeckType>("all");
 
   useEffect(() => {
     if (!isInitializing && !isAuthenticated) {
@@ -34,15 +35,22 @@ export default function DecksPage() {
     }
   };
 
-  const normalizedSearchQuery = searchQuery.toLowerCase();
+  const normalizedSearchQuery = searchQuery.trim().toLowerCase();
 
   const filteredDecks = decks.filter((deck) => {
+    if (trackFilter !== "all" && deck.deckType !== trackFilter) {
+      return false;
+    }
+    if (!normalizedSearchQuery) return true;
+
     const name = deck.name?.toString().toLowerCase() ?? "";
     const topic = deck.topic?.toString().toLowerCase() ?? "";
+    const tags = (deck.tags ?? []).join(" ").toLowerCase();
 
     return (
       name.includes(normalizedSearchQuery) ||
-      topic.includes(normalizedSearchQuery)
+      topic.includes(normalizedSearchQuery) ||
+      tags.includes(normalizedSearchQuery)
     );
   });
 
@@ -76,16 +84,32 @@ export default function DecksPage() {
             </Button>
           </div>
 
-          {/* Search */}
-          <div className="relative mb-6">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              type="search"
-              placeholder="Search decks..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-11 pl-10 rounded-xl"
-            />
+          {/* Search & Track Filter */}
+          <div className="flex flex-col sm:flex-row gap-3 mb-6">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                type="search"
+                placeholder="Search decks or tags..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="h-11 pl-10 rounded-xl"
+              />
+            </div>
+            <div className="flex items-center gap-1.5 rounded-xl bg-muted/60 p-1 self-start">
+              {(["all", "language", "knowledge"] as const).map((filter) => (
+                <Button
+                  key={filter}
+                  type="button"
+                  size="sm"
+                  variant={trackFilter === filter ? "default" : "ghost"}
+                  className="rounded-lg capitalize"
+                  onClick={() => setTrackFilter(filter)}
+                >
+                  {filter}
+                </Button>
+              ))}
+            </div>
           </div>
 
           {/* Decks Grid */}

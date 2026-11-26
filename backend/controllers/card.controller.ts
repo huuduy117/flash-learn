@@ -4,12 +4,52 @@ import {
   createCard,
   getCardsByDeckId,
   getDueCardsByDeckId,
+  getAllDueCardsByUserId,
   getCardById,
   updateCard,
   deleteCard,
   updateCardReview,
   getDeckById,
 } from "../db/queries";
+import { normalizeCardState, normalizeRating } from "../services/srs.service";
+import {
+  normalizeCardMetadata,
+  normalizeCardType,
+  normalizeDeckType,
+  normalizeOptionalText,
+} from "../services/content.service";
+import { getSupabaseClient } from "./user.controller";
+
+const mapDifficulty = (difficulty: any): "easy" | "medium" | "hard" => {
+  if (difficulty === "easy" || difficulty === "medium" || difficulty === "hard") {
+    return difficulty;
+  }
+  return "medium";
+};
+
+const mapCardRow = (c: any) => ({
+  id: String(c.id),
+  deckId: String(c.deck_id),
+  front: c.front,
+  back: c.back,
+  cardType: normalizeCardType(c.card_type, "basic"),
+  hint: c.hint ?? null,
+  explanation: c.explanation ?? null,
+  imageUrl: c.image_url ?? null,
+  audioUrl: c.audio_url ?? null,
+  metadata: normalizeCardMetadata(c.metadata),
+  difficulty: mapDifficulty(c.difficulty),
+  repetitions: Number(c.repetitions ?? 0),
+  easeFactor: Number.isFinite(parseFloat(c.ease_factor))
+    ? parseFloat(c.ease_factor)
+    : 2.5,
+  intervalDays: Number(c.interval_days ?? 0),
+  lapses: Number(c.lapses ?? 0),
+  state: normalizeCardState(c.state),
+  lastReviewed: c.last_reviewed_at ? new Date(c.last_reviewed_at) : null,
+  nextReview: c.next_review ? new Date(c.next_review) : null,
+  createdAt: new Date(c.created_at || Date.now()),
+});
 
 export const createCardController = async (req: AuthRequest, res: Response) => {
   try {
@@ -18,7 +58,18 @@ export const createCardController = async (req: AuthRequest, res: Response) => {
       return res.status(401).json({ message: "Unauthorized" });
     }
 
-    const { deckId, front, back, difficulty } = req.body;
+    const {
+      deckId,
+      front,
+      back,
+      difficulty,
+      cardType,
+      hint,
+      explanation,
+      imageUrl,
+      audioUrl,
+      metadata,
+    } = req.body;
 
     if (!deckId || !front || !back) {
       return res.status(400).json({ message: "Missing required fields" });
@@ -30,11 +81,28 @@ export const createCardController = async (req: AuthRequest, res: Response) => {
       return res.status(403).json({ message: "Forbidden" });
     }
 
+    const defaultCardType =
+      deck.deck_type === "language" ? "vocabulary" : "basic";
+    const resolvedCardType = normalizeCardType(cardType, defaultCardType);
+    const resolvedHint = normalizeOptionalText(hint, 1000);
+    const resolvedExplanation = normalizeOptionalText(explanation, 4000);
+    const resolvedImageUrl = normalizeOptionalText(imageUrl, 1000);
+    const resolvedAudioUrl = normalizeOptionalText(audioUrl, 1000);
+    const resolvedMetadata = normalizeCardMetadata(metadata);
+
     const result = await createCard(
       deckId,
       front,
       back,
       difficulty || "medium",
+      {
+        cardType: resolvedCardType,
+        hint: resolvedHint,
+        explanation: resolvedExplanation,
+        imageUrl: resolvedImageUrl,
+        audioUrl: resolvedAudioUrl,
+        metadata: resolvedMetadata,
+      },
     );
     const cardId = (result as any).insertId;
 
@@ -43,16 +111,29 @@ export const createCardController = async (req: AuthRequest, res: Response) => {
 
     return res.status(201).json({
       message: "Card created successfully",
-      card: {
-        id: cardId,
-        deckId,
-        front,
-        back,
-        difficulty: difficulty || "medium",
-        repetitions: 0,
-        easeFactor: 2.5,
-        nextReview: createdCard?.next_review,
-      },
+      card: createdCard
+        ? mapCardRow(createdCard)
+        : {
+            id: String(cardId),
+            deckId: String(deckId),
+            front,
+            back,
+            cardType: resolvedCardType,
+            hint: resolvedHint,
+            explanation: resolvedExplanation,
+            imageUrl: resolvedImageUrl,
+            audioUrl: resolvedAudioUrl,
+            metadata: resolvedMetadata,
+            difficulty: mapDifficulty(difficulty),
+            repetitions: 0,
+            easeFactor: 2.5,
+            intervalDays: 0,
+            lapses: 0,
+            state: "new" as const,
+            lastReviewed: null,
+            nextReview: new Date(),
+            createdAt: new Date(),
+          },
     });
   } catch (error) {
     console.error("Create card error:", error);
@@ -67,38 +148,19 @@ export const getCards = async (req: AuthRequest, res: Response) => {
       return res.status(401).json({ message: "Unauthorized" });
     }
 
-    const deckId = req.params.deckId as string;
+    const deckId = parseInt(req.params.deckId as string, 10);
+    if (isNaN(deckId) || deckId <= 0) {
+      return res.status(400).json({ message: "Invalid deck ID" });
+    }
 
     // Verify deck ownership
-    const deck = await getDeckById(parseInt(deckId));
+    const deck = await getDeckById(deckId);
     if (!deck || deck.user_id !== userId) {
       return res.status(403).json({ message: "Forbidden" });
     }
 
-    const cards = await getCardsByDeckId(parseInt(deckId));
-
-    const mapDifficulty = (difficulty: any): "easy" | "medium" | "hard" => {
-      if (
-        difficulty === "easy" ||
-        difficulty === "medium" ||
-        difficulty === "hard"
-      )
-        return difficulty;
-      return "medium";
-    };
-
-    // Map DB card columns (id, deck_id, front, back, difficulty) to frontend Flashcard shape.
-    const mappedCards = (cards as any[]).map((c) => ({
-      id: String(c.id),
-      deckId: String(c.deck_id),
-      front: c.front,
-      back: c.back,
-      difficulty: mapDifficulty(c.difficulty),
-      repetitions: c.repetitions ?? 0,
-      easeFactor: parseFloat(c.ease_factor) ?? 2.5,
-      nextReview: c.next_review ? new Date(c.next_review) : null,
-      createdAt: new Date(c.created_at || Date.now()),
-    }));
+    const cards = await getCardsByDeckId(deckId);
+    const mappedCards = (cards as any[]).map(mapCardRow);
 
     return res.json({
       message: "Cards retrieved successfully",
@@ -117,38 +179,19 @@ export const getDueCards = async (req: AuthRequest, res: Response) => {
       return res.status(401).json({ message: "Unauthorized" });
     }
 
-    const deckId = req.params.deckId as string;
+    const deckId = parseInt(req.params.deckId as string, 10);
+    if (isNaN(deckId) || deckId <= 0) {
+      return res.status(400).json({ message: "Invalid deck ID" });
+    }
 
     // Verify deck ownership
-    const deck = await getDeckById(parseInt(deckId));
+    const deck = await getDeckById(deckId);
     if (!deck || deck.user_id !== userId) {
       return res.status(403).json({ message: "Forbidden" });
     }
 
-    const cards = await getDueCardsByDeckId(parseInt(deckId));
-
-    const mapDifficulty = (difficulty: any): "easy" | "medium" | "hard" => {
-      if (
-        difficulty === "easy" ||
-        difficulty === "medium" ||
-        difficulty === "hard"
-      )
-        return difficulty;
-      return "medium";
-    };
-
-    // Map DB card columns to frontend Flashcard shape.
-    const mappedCards = (cards as any[]).map((c) => ({
-      id: String(c.id),
-      deckId: String(c.deck_id),
-      front: c.front,
-      back: c.back,
-      difficulty: mapDifficulty(c.difficulty),
-      repetitions: c.repetitions ?? 0,
-      easeFactor: parseFloat(c.ease_factor) ?? 2.5,
-      nextReview: c.next_review ? new Date(c.next_review) : null,
-      createdAt: new Date(c.created_at || Date.now()),
-    }));
+    const cards = await getDueCardsByDeckId(deckId);
+    const mappedCards = (cards as any[]).map(mapCardRow);
 
     return res.json({
       message: "Due cards retrieved successfully",
@@ -160,16 +203,55 @@ export const getDueCards = async (req: AuthRequest, res: Response) => {
   }
 };
 
+export const getTodayDueCards = async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.userId;
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+
+    const rawLimit = Number(req.query.limit);
+    const limit =
+      Number.isFinite(rawLimit) && rawLimit > 0
+        ? Math.min(Math.floor(rawLimit), 200)
+        : 100;
+
+    const rows = await getAllDueCardsByUserId(userId, limit);
+    const cards = (rows as any[]).map((c) => ({
+      ...mapCardRow(c),
+      deckName: c.deck_name || "",
+      deckType: normalizeDeckType(c.deck_type),
+      sourceLang: c.source_lang || null,
+      targetLang: c.target_lang || null,
+    }));
+
+    return res.json({
+      message: "Today's due cards retrieved successfully",
+      cards,
+      totalDue: cards.length,
+    });
+  } catch (error) {
+    console.error("Get today due cards error:", error);
+    return res
+      .status(500)
+      .json({ message: "Failed to get today's due cards", error });
+  }
+};
+
 export const getCard = async (req: AuthRequest, res: Response) => {
   try {
-    const id = req.params.id as string;
+    const id = parseInt(req.params.id as string, 10);
     const userId = req.userId;
 
     if (!userId) {
       return res.status(401).json({ message: "Unauthorized" });
     }
 
-    const card = await getCardById(parseInt(id));
+    if (isNaN(id) || id <= 0) {
+      return res.status(400).json({ message: "Invalid card ID" });
+    }
+
+    const card = await getCardById(id);
 
     if (!card) {
       return res.status(404).json({ message: "Card not found" });
@@ -183,23 +265,7 @@ export const getCard = async (req: AuthRequest, res: Response) => {
 
     return res.json({
       message: "Card retrieved successfully",
-      card: {
-        ...card,
-        id: String((card as any).id),
-        deckId: String((card as any).deck_id),
-        difficulty:
-          (card as any).difficulty === "easy" ||
-          (card as any).difficulty === "hard" ||
-          (card as any).difficulty === "medium"
-            ? (card as any).difficulty
-            : "medium",
-        repetitions: (card as any).repetitions ?? 0,
-        easeFactor: parseFloat((card as any).ease_factor) ?? 2.5,
-        nextReview: (card as any).next_review
-          ? new Date((card as any).next_review)
-          : null,
-        createdAt: new Date((card as any).created_at || Date.now()),
-      },
+      card: mapCardRow(card),
     });
   } catch (error) {
     console.error("Get card error:", error);
@@ -209,19 +275,33 @@ export const getCard = async (req: AuthRequest, res: Response) => {
 
 export const updateCardController = async (req: AuthRequest, res: Response) => {
   try {
-    const id = req.params.id as string;
+    const id = parseInt(req.params.id as string, 10);
     const userId = req.userId;
-    const { front, back, difficulty } = req.body;
+    const {
+      front,
+      back,
+      difficulty,
+      cardType,
+      hint,
+      explanation,
+      imageUrl,
+      audioUrl,
+      metadata,
+    } = req.body;
 
     if (!userId) {
       return res.status(401).json({ message: "Unauthorized" });
+    }
+
+    if (isNaN(id) || id <= 0) {
+      return res.status(400).json({ message: "Invalid card ID" });
     }
 
     if (!front || !back) {
       return res.status(400).json({ message: "Front and back are required" });
     }
 
-    const card = await getCardById(parseInt(id));
+    const card = await getCardById(id);
 
     if (!card) {
       return res.status(404).json({ message: "Card not found" });
@@ -233,31 +313,40 @@ export const updateCardController = async (req: AuthRequest, res: Response) => {
       return res.status(403).json({ message: "Forbidden" });
     }
 
-    await updateCard(parseInt(id), front, back, difficulty);
+    const existingCardType = normalizeCardType(card.card_type, "basic");
+    await updateCard(id, front, back, difficulty, {
+      cardType:
+        cardType !== undefined
+          ? normalizeCardType(cardType, existingCardType)
+          : existingCardType,
+      hint:
+        hint !== undefined
+          ? normalizeOptionalText(hint, 1000)
+          : card.hint ?? null,
+      explanation:
+        explanation !== undefined
+          ? normalizeOptionalText(explanation, 4000)
+          : card.explanation ?? null,
+      imageUrl:
+        imageUrl !== undefined
+          ? normalizeOptionalText(imageUrl, 1000)
+          : card.image_url ?? null,
+      audioUrl:
+        audioUrl !== undefined
+          ? normalizeOptionalText(audioUrl, 1000)
+          : card.audio_url ?? null,
+      metadata:
+        metadata !== undefined
+          ? normalizeCardMetadata(metadata)
+          : normalizeCardMetadata(card.metadata),
+    });
 
     // Return updated card
-    const updatedCard = await getCardById(parseInt(id));
+    const updatedCard = await getCardById(id);
 
     return res.json({
       message: "Card updated successfully",
-      card: {
-        id: String((updatedCard as any).id),
-        deckId: String((updatedCard as any).deck_id),
-        front: (updatedCard as any).front,
-        back: (updatedCard as any).back,
-        difficulty:
-          (updatedCard as any).difficulty === "easy" ||
-          (updatedCard as any).difficulty === "hard" ||
-          (updatedCard as any).difficulty === "medium"
-            ? (updatedCard as any).difficulty
-            : "medium",
-        repetitions: (updatedCard as any).repetitions ?? 0,
-        easeFactor: parseFloat((updatedCard as any).ease_factor) ?? 2.5,
-        nextReview: (updatedCard as any).next_review
-          ? new Date((updatedCard as any).next_review)
-          : null,
-        createdAt: new Date((updatedCard as any).created_at || Date.now()),
-      },
+      card: mapCardRow(updatedCard),
     });
   } catch (error) {
     console.error("Update card error:", error);
@@ -267,14 +356,18 @@ export const updateCardController = async (req: AuthRequest, res: Response) => {
 
 export const deleteCardController = async (req: AuthRequest, res: Response) => {
   try {
-    const id = req.params.id as string;
+    const id = parseInt(req.params.id as string, 10);
     const userId = req.userId;
 
     if (!userId) {
       return res.status(401).json({ message: "Unauthorized" });
     }
 
-    const card = await getCardById(parseInt(id));
+    if (isNaN(id) || id <= 0) {
+      return res.status(400).json({ message: "Invalid card ID" });
+    }
+
+    const card = await getCardById(id);
 
     if (!card) {
       return res.status(404).json({ message: "Card not found" });
@@ -286,11 +379,11 @@ export const deleteCardController = async (req: AuthRequest, res: Response) => {
       return res.status(403).json({ message: "Forbidden" });
     }
 
-    await deleteCard(parseInt(id));
+    await deleteCard(id);
 
     return res.json({
       message: "Card deleted successfully",
-      cardId: parseInt(id),
+      cardId: id,
     });
   } catch (error) {
     console.error("Delete card error:", error);
@@ -300,19 +393,33 @@ export const deleteCardController = async (req: AuthRequest, res: Response) => {
 
 export const reviewCard = async (req: AuthRequest, res: Response) => {
   try {
-    const id = req.params.id as string;
+    const id = parseInt(req.params.id as string, 10);
     const userId = req.userId;
-    const { difficulty } = req.body;
+    const { rating, difficulty, responseTimeMs } = req.body;
 
     if (!userId) {
       return res.status(401).json({ message: "Unauthorized" });
     }
 
-    if (!difficulty || !["easy", "medium", "hard"].includes(difficulty)) {
-      return res.status(400).json({ message: "Invalid difficulty" });
+    if (isNaN(id) || id <= 0) {
+      return res.status(400).json({ message: "Invalid card ID" });
     }
 
-    const card = await getCardById(parseInt(id));
+    const normalizedRating = normalizeRating({ rating, difficulty });
+    if (!normalizedRating) {
+      return res
+        .status(400)
+        .json({ message: "Invalid rating. Expected again, hard, good, or easy." });
+    }
+
+    const safeResponseTimeMs =
+      typeof responseTimeMs === "number" &&
+      Number.isFinite(responseTimeMs) &&
+      responseTimeMs >= 0
+        ? Math.min(Math.round(responseTimeMs), 600_000)
+        : null;
+
+    const card = await getCardById(id);
 
     if (!card) {
       return res.status(404).json({ message: "Card not found" });
@@ -324,13 +431,84 @@ export const reviewCard = async (req: AuthRequest, res: Response) => {
       return res.status(403).json({ message: "Forbidden" });
     }
 
-    await updateCardReview(parseInt(id), difficulty);
+    const review = await updateCardReview(
+      id,
+      userId,
+      normalizedRating,
+      safeResponseTimeMs,
+    );
 
     return res.json({
       message: "Card review recorded",
+      review,
     });
   } catch (error) {
     console.error("Review card error:", error);
     return res.status(500).json({ message: "Failed to review card", error });
+  }
+};
+
+export const uploadCardImage = async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.userId;
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+
+    const file = (req as any).file as Express.Multer.File | undefined;
+    if (!file) {
+      return res.status(400).json({ message: "No image file uploaded" });
+    }
+
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+    if (!allowedTypes.includes(file.mimetype)) {
+      return res
+        .status(400)
+        .json({ message: "Only JPEG, PNG, WebP, and GIF images are allowed" });
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      return res
+        .status(400)
+        .json({ message: "Image must be smaller than 5 MB" });
+    }
+
+    const bucket = process.env.SUPABASE_CARD_MEDIA_BUCKET || "card-media";
+    const ext = file.originalname.split(".").pop() ?? "jpg";
+    const storagePath = `${userId}/card_${Date.now()}.${ext}`;
+
+    let supabase;
+    try {
+      supabase = getSupabaseClient();
+    } catch (e: any) {
+      console.error("Supabase config error:", e.message);
+      return res
+        .status(500)
+        .json({ message: "Card media upload is not configured" });
+    }
+
+    const { error: uploadError } = await supabase.storage
+      .from(bucket)
+      .upload(storagePath, file.buffer, {
+        contentType: file.mimetype,
+        upsert: true,
+      });
+
+    if (uploadError) {
+      console.error("Supabase card image upload error:", uploadError);
+      return res.status(500).json({ message: "Failed to upload card image" });
+    }
+
+    const { data: urlData } = supabase.storage
+      .from(bucket)
+      .getPublicUrl(storagePath);
+
+    return res.status(201).json({
+      message: "Card image uploaded successfully",
+      imageUrl: urlData.publicUrl,
+    });
+  } catch (error) {
+    console.error("uploadCardImage error:", error);
+    return res.status(500).json({ message: "Failed to upload card image" });
   }
 };

@@ -11,6 +11,7 @@ export const queryKeys = {
       [...queryKeys.cards.all, "deck", String(deckId)] as const,
     due: (deckId: string | number) =>
       [...queryKeys.cards.all, "deck", String(deckId), "due"] as const,
+    todayDue: () => [...queryKeys.cards.all, "today-due"] as const,
   },
   stats: {
     all: ["stats"] as const,

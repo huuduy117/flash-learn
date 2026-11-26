@@ -35,6 +35,13 @@ export default function StudyPage() {
     [decks]
   )
 
+  const totalDueCards = useMemo(
+    () =>
+      stats?.totalDueCards ??
+      decks.reduce((sum, deck) => sum + (deck.dueCount ?? 0), 0),
+    [stats?.totalDueCards, decks]
+  )
+
   if (loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
@@ -58,7 +65,21 @@ export default function StudyPage() {
           </div>
 
           {/* Study Stats — real data from DB */}
-          <div className="grid gap-4 sm:grid-cols-3 mb-8">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-8">
+            <Card>
+              <CardContent className="pt-6">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-500/10">
+                    <Clock className="h-5 w-5 text-amber-500" />
+                  </div>
+                  <div>
+                    <p className="text-2xl font-bold">{totalDueCards}</p>
+                    <p className="text-sm text-muted-foreground">Due today</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
             <Card>
               <CardContent className="pt-6">
                 <div className="flex items-center gap-3">
@@ -81,7 +102,7 @@ export default function StudyPage() {
                   </div>
                   <div>
                     <p className="text-2xl font-bold">{stats?.studiedToday ?? 0}</p>
-                    <p className="text-sm text-muted-foreground">Studied today</p>
+                    <p className="text-sm text-muted-foreground">Cards today</p>
                   </div>
                 </div>
               </CardContent>
@@ -102,6 +123,30 @@ export default function StudyPage() {
             </Card>
           </div>
 
+          {/* Daily Review Queue CTA */}
+          {totalDueCards > 0 && (
+            <Card className="mb-8 border-primary/30 bg-primary/5">
+              <CardContent className="p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div>
+                  <h2 className="text-lg font-semibold text-foreground">
+                    Daily Review Queue
+                  </h2>
+                  <p className="text-sm text-muted-foreground">
+                    Review all {totalDueCards} due card
+                    {totalDueCards === 1 ? '' : 's'} across your decks in one
+                    focused session.
+                  </p>
+                </div>
+                <Button asChild className="rounded-xl shrink-0">
+                  <Link href="/study/today">
+                    <Play className="mr-2 h-4 w-4" />
+                    Study All Due Today ({totalDueCards})
+                  </Link>
+                </Button>
+              </CardContent>
+            </Card>
+          )}
+
           {/* Decks to Study */}
           <h2 className="text-lg font-semibold mb-4">Available Decks</h2>
 
@@ -120,11 +165,12 @@ export default function StudyPage() {
             <div className="space-y-3">
               {decks.map((deck) => {
                 const cardCount = deck.cardCount || 0
+                const dueCount = deck.dueCount ?? 0
 
                 return (
                   <Card key={deck.id} className="group hover:shadow-md transition-shadow">
                     <CardContent className="p-4">
-                      <div className="flex items-center justify-between gap-4">
+                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 mb-1">
                             <h3 className="font-semibold text-foreground truncate">
@@ -137,15 +183,43 @@ export default function StudyPage() {
                             )}
                           </div>
                           <p className="text-sm text-muted-foreground">
-                            {cardCount} card{cardCount !== 1 ? 's' : ''} to review
+                            {dueCount > 0 ? (
+                              <span className="font-medium text-orange-600 dark:text-orange-400">
+                                {dueCount} due
+                              </span>
+                            ) : (
+                              <span className="text-green-600 dark:text-green-400">
+                                Caught up
+                              </span>
+                            )}
+                            {' · '}
+                            {cardCount} total
                           </p>
                         </div>
-                        <Button asChild className="rounded-xl shrink-0">
-                          <Link href={`/study/${deck.id}`}>
-                            <Play className="mr-2 h-4 w-4" />
-                            Study
-                          </Link>
-                        </Button>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {dueCount > 0 ? (
+                            <>
+                              <Button asChild className="rounded-xl">
+                                <Link href={`/study/${deck.id}`}>
+                                  <Play className="mr-2 h-4 w-4" />
+                                  Study
+                                </Link>
+                              </Button>
+                              <Button variant="outline" asChild className="rounded-xl">
+                                <Link href={`/study/${deck.id}?scope=cram-all`}>
+                                  Practice
+                                </Link>
+                              </Button>
+                            </>
+                          ) : (
+                            <Button variant="outline" asChild className="rounded-xl">
+                              <Link href={`/study/${deck.id}?scope=cram-all`}>
+                                <Play className="mr-2 h-4 w-4" />
+                                Cram Practice
+                              </Link>
+                            </Button>
+                          )}
+                        </div>
                       </div>
                     </CardContent>
                   </Card>

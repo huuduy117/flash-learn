@@ -1,7 +1,11 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { cardService } from "@/services/card.service";
+import {
+  cardService,
+  type CreateCardRequest,
+  type UpdateCardRequest,
+} from "@/services/card.service";
 import { queryKeys } from "@/lib/query-keys";
-import type { Flashcard } from "@/lib/types";
+import type { Flashcard, ReviewRating } from "@/lib/types";
 
 export function useDeckCards(deckId: number) {
   return useQuery({
@@ -19,15 +23,17 @@ export function useDueCards(deckId: number) {
   });
 }
 
+export function useTodayDueCards(limit: number = 100) {
+  return useQuery({
+    queryKey: queryKeys.cards.todayDue(),
+    queryFn: () => cardService.getTodayDueCards(limit),
+  });
+}
+
 export function useCreateCard() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (data: {
-      deckId: number;
-      front: string;
-      back: string;
-      difficulty: "easy" | "medium" | "hard";
-    }) => cardService.createCard(data),
+    mutationFn: (data: CreateCardRequest) => cardService.createCard(data),
     onSuccess: (response, variables) => {
       // Auto-add the returned card to the list cache — instant UI update,
       // no waiting for a list refetch.
@@ -54,7 +60,7 @@ export function useCreateCard() {
 export function useUpdateCard() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, data }: { id: number; data: any }) =>
+    mutationFn: ({ id, data }: { id: number; data: UpdateCardRequest }) =>
       cardService.updateCard(id, data),
     onSuccess: (response, variables) => {
       // Patch every cards cache in place using the server-returned card
@@ -107,14 +113,18 @@ export function useReviewCard() {
   return useMutation({
     mutationFn: ({
       id,
-      difficulty,
+      rating,
+      responseTimeMs,
     }: {
       id: number;
-      difficulty: "easy" | "medium" | "hard";
-    }) => cardService.reviewCard(id, difficulty),
+      rating: ReviewRating;
+      responseTimeMs?: number;
+    }) => cardService.reviewCard(id, rating, responseTimeMs),
     onSuccess: () => {
-      // next_review changed — refresh the due queues in the background
+      // next_review and daily stats changed — refresh caches in the background
       queryClient.invalidateQueries({ queryKey: queryKeys.cards.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.decks.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.stats.all });
     },
   });
 }

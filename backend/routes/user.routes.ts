@@ -1,7 +1,12 @@
 import express from "express";
 import multer from "multer";
 import { authMiddleware } from "../middleware/auth";
-import { getMe, updateMe, uploadAvatar } from "../controllers/user.controller";
+import {
+  getMe,
+  updateMe,
+  uploadAvatar,
+  deleteMe,
+} from "../controllers/user.controller";
 
 const router = express.Router();
 
@@ -13,6 +18,7 @@ const upload = multer({
 
 router.get("/me", authMiddleware, getMe);
 router.put("/me", authMiddleware, updateMe);
+router.delete("/me", authMiddleware, deleteMe);
 router.post("/avatar", authMiddleware, upload.single("avatar"), uploadAvatar);
 
 export default router;

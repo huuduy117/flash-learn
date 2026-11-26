@@ -4,9 +4,10 @@ import { useState, useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
-import { ArrowLeft, Play, Sparkles } from 'lucide-react'
+import { ArrowLeft, Brain, Languages, Play, Sparkles } from 'lucide-react'
 import { AppSidebar } from '@/components/app-sidebar'
 import { FlashcardItem } from '@/components/flashcard-item'
+import type { CardFormPayload } from '@/components/add-card-dialog'
 import dynamic from 'next/dynamic'
 
 const AIInputBox = dynamic(() => import('@/components/ai-input-box').then(mod => mod.AIInputBox))
@@ -20,7 +21,7 @@ import { useDeck } from '@/hooks/use-deck'
 import { useDeckCards, useCreateCard, useUpdateCard, useDeleteCard } from '@/hooks/use-cards'
 import { queryKeys } from '@/lib/query-keys'
 import { aiService } from '@/services/ai.service'
-import type { Flashcard, Deck } from '@/lib/types'
+import type { Flashcard } from '@/lib/types'
 
 export default function DeckDetailPage() {
   const params = useParams()
@@ -75,12 +76,12 @@ export default function DeckDetailPage() {
     )
   }
 
-  const handleAddCard = async (cardData: { front: string; back: string; difficulty: 'easy' | 'medium' | 'hard' }) => {
+  const handleAddCard = async (cardData: CardFormPayload) => {
     try {
       await createCardMutation.mutateAsync({ deckId, ...cardData })
       toast({ title: 'Success', description: 'Card added successfully' })
     } catch (error: any) {
-      toast({ title: 'Error', description: error.response?.data?.message || 'Failed to add card', variant: 'destructive' })
+      toast({ title: 'Error', description: error.response?.data?.message || error.message || 'Failed to add card', variant: 'destructive' })
     }
   }
 
@@ -95,9 +96,18 @@ export default function DeckDetailPage() {
           deckId: String(c.deckId),
           front: c.front,
           back: c.back,
+          cardType: c.cardType,
+          hint: c.hint ?? null,
+          explanation: c.explanation ?? null,
+          imageUrl: c.imageUrl ?? null,
+          audioUrl: c.audioUrl ?? null,
+          metadata: c.metadata,
           difficulty: c.difficulty as Flashcard['difficulty'],
           repetitions: c.repetitions,
           easeFactor: c.easeFactor,
+          intervalDays: c.intervalDays,
+          lapses: c.lapses,
+          state: c.state,
           nextReview: c.nextReview ? new Date(c.nextReview) : undefined,
           createdAt: new Date(c.createdAt),
         }))
@@ -119,7 +129,7 @@ export default function DeckDetailPage() {
       setShowAI(false)
       toast({ title: 'Success', description: `Generated ${response.cards.length} cards with AI` })
     } catch (error: any) {
-      toast({ title: 'Error', description: error.response?.data?.message || 'Failed to generate cards', variant: 'destructive' })
+      toast({ title: 'Error', description: error.response?.data?.message || error.message || 'Failed to generate cards', variant: 'destructive' })
     }
   }
 
@@ -134,7 +144,7 @@ export default function DeckDetailPage() {
 
   const handleEditCard = async (
     card: Flashcard,
-    updates: { front: string; back: string; difficulty: 'easy' | 'medium' | 'hard' },
+    updates: CardFormPayload,
   ) => {
     try {
       await updateCardMutation.mutateAsync({ id: parseInt(card.id), data: updates })
@@ -145,6 +155,8 @@ export default function DeckDetailPage() {
     }
   }
 
+  const isLanguage = deck.deckType === 'language'
+
   return (
     <div className="min-h-screen bg-background">
       <AppSidebar />
@@ -152,18 +164,46 @@ export default function DeckDetailPage() {
       <main className="md:ml-20">
         <div className="p-4 md:p-6 lg:p-8 max-w-4xl mx-auto">
           {/* Header */}
-          <div className="flex items-center gap-4 mb-6">
-            <Button variant="ghost" size="icon" asChild>
+          <div className="flex items-start gap-4 mb-6">
+            <Button variant="ghost" size="icon" asChild className="mt-0.5">
               <Link href="/">
                 <ArrowLeft className="h-5 w-5" />
                 <span className="sr-only">Back to dashboard</span>
               </Link>
             </Button>
-            <div className="flex-1">
+            <div className="flex-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                <Badge
+                  variant="secondary"
+                  className={
+                    isLanguage
+                      ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 gap-1'
+                      : 'bg-purple-500/10 text-purple-600 dark:text-purple-400 gap-1'
+                  }
+                >
+                  {isLanguage ? <Languages className="h-3 w-3" /> : <Brain className="h-3 w-3" />}
+                  <span>
+                    {isLanguage
+                      ? deck.targetLang
+                        ? `${deck.targetLang.toUpperCase()}${deck.sourceLang ? ` → ${deck.sourceLang.toUpperCase()}` : ''}`
+                        : 'Language'
+                      : 'Knowledge'}
+                  </span>
+                </Badge>
+                {deck.level && <Badge variant="outline">{deck.level}</Badge>}
+                {(deck.tags ?? []).map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground"
+                  >
+                    #{tag}
+                  </span>
+                ))}
+              </div>
               <h1 className="text-2xl font-bold text-foreground">{deck.name}</h1>
               <p className="text-muted-foreground">{deck.topic}</p>
             </div>
-            <Badge variant="secondary" className="bg-primary/10 text-primary">
+            <Badge variant="secondary" className="bg-primary/10 text-primary shrink-0">
               {cards.length} cards
             </Badge>
           </div>
@@ -176,6 +216,20 @@ export default function DeckDetailPage() {
                 Study Now
               </Link>
             </Button>
+            {cards.length > 0 && (
+              <>
+                <Button variant="outline" asChild className="rounded-xl" size="lg">
+                  <Link href={`/study/${deckId}?mode=quiz&scope=cram-all`}>
+                    Quiz
+                  </Link>
+                </Button>
+                <Button variant="outline" asChild className="rounded-xl" size="lg">
+                  <Link href={`/study/${deckId}?scope=cram-all`}>
+                    Cram All
+                  </Link>
+                </Button>
+              </>
+            )}
             <Button
               variant="outline"
               className="rounded-xl"
@@ -185,7 +239,7 @@ export default function DeckDetailPage() {
               <Sparkles className="mr-2 h-4 w-4" />
               Generate with AI
             </Button>
-            <AddCardDialog onAdd={handleAddCard} />
+            <AddCardDialog deckType={deck.deckType} onAdd={handleAddCard} />
           </div>
 
           {/* AI Input Box */}
@@ -207,7 +261,7 @@ export default function DeckDetailPage() {
                   No flashcards yet. Add your first card or generate with AI!
                 </p>
                 <div className="flex justify-center gap-3">
-                  <AddCardDialog onAdd={handleAddCard} />
+                  <AddCardDialog deckType={deck.deckType} onAdd={handleAddCard} />
                   <Button
                     variant="outline"
                     className="rounded-xl"
@@ -224,6 +278,8 @@ export default function DeckDetailPage() {
                   <FlashcardItem
                     key={card.id}
                     card={card}
+                    deckType={deck.deckType}
+                    targetLang={deck.targetLang}
                     onEdit={(c) => setEditingCard(c)}
                     onDelete={handleDeleteCard}
                   />
@@ -237,6 +293,7 @@ export default function DeckDetailPage() {
       {/* Edit card dialog — mounts once, controlled by editingCard state */}
       <EditCardDialog
         card={editingCard}
+        deckType={deck.deckType}
         onClose={() => setEditingCard(null)}
         onSave={handleEditCard}
       />

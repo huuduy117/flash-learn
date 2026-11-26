@@ -54,7 +54,7 @@ export function UserProfileCard({ user, quote, onLogout }: UserProfileCardProps)
           <div className="flex flex-col items-center gap-1 rounded-lg bg-green-500/10 p-2">
             <Play className="h-4 w-4 text-green-500" />
             <span className="text-lg font-bold text-foreground">{user.studiedToday}</span>
-            <span className="text-[10px] text-muted-foreground leading-tight">Today</span>
+            <span className="text-[10px] text-muted-foreground leading-tight">Cards today</span>
           </div>
         </div>
 

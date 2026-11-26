@@ -42,3 +42,15 @@ export function useUploadAvatar() {
     },
   })
 }
+
+/** Delete current user account and clear local query cache */
+export function useDeleteAccount() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: () => userService.deleteMe(),
+    onSuccess: () => {
+      queryClient.clear()
+    },
+  })
+}

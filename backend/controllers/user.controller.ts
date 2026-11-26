@@ -1,7 +1,12 @@
 import { Response } from "express";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { AuthRequest } from "../middleware/auth";
-import { getUserById, updateUserProfile, updateUserAvatar } from "../db/queries";
+import {
+  getUserById,
+  updateUserProfile,
+  updateUserAvatar,
+  deleteUserById,
+} from "../db/queries";
 
 // ─── Supabase Storage client (server-side, service role) ─────────────────────
 // Lazy singleton: creating at module scope would crash the whole server on
@@ -148,5 +153,21 @@ export const uploadAvatar = async (req: AuthRequest, res: Response) => {
   } catch (error) {
     console.error("uploadAvatar error:", error);
     return res.status(500).json({ message: "Failed to upload avatar" });
+  }
+};
+
+// DELETE /api/users/me
+export const deleteMe = async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.userId;
+    if (!userId) return res.status(401).json({ message: "Unauthorized" });
+
+    const deleted = await deleteUserById(userId);
+    if (!deleted) return res.status(404).json({ message: "User not found" });
+
+    return res.json({ message: "Account deleted successfully" });
+  } catch (error) {
+    console.error("deleteMe error:", error);
+    return res.status(500).json({ message: "Failed to delete account" });
   }
 };

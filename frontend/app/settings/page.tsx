@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { useTheme } from 'next-themes'
 import { toast } from 'sonner'
 import { Loader2, Upload, Camera } from 'lucide-react'
 
@@ -15,21 +16,73 @@ import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog'
 import { useAuth } from '@/context/auth-context'
-import { useUserProfile, useUpdateProfile, useUploadAvatar } from '@/hooks/use-user'
+import {
+  useUserProfile,
+  useUpdateProfile,
+  useUploadAvatar,
+  useDeleteAccount,
+} from '@/hooks/use-user'
+
+const PREFS_STORAGE_KEY = 'flashlearn:prefs'
 
 export default function SettingsPage() {
   const router = useRouter()
-  const { user, isAuthenticated, isInitializing } = useAuth()
+  const { user, isAuthenticated, isInitializing, logout } = useAuth()
+  const { resolvedTheme, setTheme } = useTheme()
 
   // ─── Profile form state ──────────────────────────────────────────────────────
   const [name, setName] = useState('')
   const [nameError, setNameError] = useState('')
+  const [mounted, setMounted] = useState(false)
 
-  // ─── UI-only preference state (no backend yet) ───────────────────────────────
+  // ─── Local preference state ──────────────────────────────────────────────────
   const [notifications, setNotifications] = useState(true)
   const [dailyReminder, setDailyReminder] = useState(true)
-  const [darkMode, setDarkMode] = useState(false)
+
+  useEffect(() => {
+    setMounted(true)
+    try {
+      const raw = localStorage.getItem(PREFS_STORAGE_KEY)
+      if (raw) {
+        const parsed = JSON.parse(raw)
+        if (typeof parsed.notifications === 'boolean') {
+          setNotifications(parsed.notifications)
+        }
+        if (typeof parsed.dailyReminder === 'boolean') {
+          setDailyReminder(parsed.dailyReminder)
+        }
+      }
+    } catch {
+      // Ignore malformed localStorage preferences
+    }
+  }, [])
+
+  const updatePreference = (key: 'notifications' | 'dailyReminder', value: boolean) => {
+    const next = {
+      notifications: key === 'notifications' ? value : notifications,
+      dailyReminder: key === 'dailyReminder' ? value : dailyReminder,
+    }
+    if (key === 'notifications') setNotifications(value)
+    else setDailyReminder(value)
+
+    try {
+      localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(next))
+    } catch {
+      // Ignore storage write failure
+    }
+  }
 
   // ─── Auth guard ──────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -56,6 +109,7 @@ export default function SettingsPage() {
   // ─── Mutations ───────────────────────────────────────────────────────────────
   const updateProfileMutation = useUpdateProfile()
   const uploadAvatarMutation = useUploadAvatar()
+  const deleteAccountMutation = useDeleteAccount()
 
   // ─── Avatar file input ref ────────────────────────────────────────────────────
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -113,8 +167,20 @@ export default function SettingsPage() {
     e.target.value = ''
   }
 
+  const handleDeleteAccount = async () => {
+    try {
+      await deleteAccountMutation.mutateAsync()
+      logout()
+      toast.success('Account deleted')
+      router.replace('/login')
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to delete account')
+    }
+  }
+
   const isSaving = updateProfileMutation.isPending
   const isUploading = uploadAvatarMutation.isPending
+  const isDeleting = deleteAccountMutation.isPending
 
   // ─── Profile card skeleton ────────────────────────────────────────────────────
   const ProfileSkeleton = () => (
@@ -295,7 +361,7 @@ export default function SettingsPage() {
                   <Switch
                     id="notifications"
                     checked={notifications}
-                    onCheckedChange={setNotifications}
+                    onCheckedChange={(checked) => updatePreference('notifications', checked)}
                   />
                 </div>
 
@@ -313,7 +379,7 @@ export default function SettingsPage() {
                   <Switch
                     id="reminder"
                     checked={dailyReminder}
-                    onCheckedChange={setDailyReminder}
+                    onCheckedChange={(checked) => updatePreference('dailyReminder', checked)}
                   />
                 </div>
               </CardContent>
@@ -337,8 +403,9 @@ export default function SettingsPage() {
                   </div>
                   <Switch
                     id="dark-mode"
-                    checked={darkMode}
-                    onCheckedChange={setDarkMode}
+                    checked={mounted && resolvedTheme === 'dark'}
+                    onCheckedChange={(checked) => setTheme(checked ? 'dark' : 'light')}
+                    disabled={!mounted}
                   />
                 </div>
               </CardContent>
@@ -351,9 +418,35 @@ export default function SettingsPage() {
                 <CardDescription>Irreversible actions for your account</CardDescription>
               </CardHeader>
               <CardContent>
-                <Button variant="destructive" className="rounded-xl" id="delete-account-btn">
-                  Delete account
-                </Button>
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button
+                      variant="destructive"
+                      className="rounded-xl"
+                      id="delete-account-btn"
+                      disabled={isDeleting}
+                    >
+                      {isDeleting ? 'Deleting…' : 'Delete account'}
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Delete your account?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        This permanently deletes your account, all decks, flashcards, and study history. This action cannot be undone.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction
+                        onClick={handleDeleteAccount}
+                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                      >
+                        Yes, delete account
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
               </CardContent>
             </Card>
           </div>
