@@ -135,6 +135,26 @@ export const markUserEmailVerified = async (userId: number) => {
   }
 };
 
+/**
+ * Prevents OAuth pre-hijacking when a verified Google user signs in and an
+ * unverified password account already exists for that email address.
+ */
+export const clearUnverifiedUserPassword = async (userId: number) => {
+  try {
+    const { rows } = await db.query(
+      `UPDATE users
+          SET password_hash = NULL,
+              email_verified_at = CURRENT_TIMESTAMP
+        WHERE id = $1 AND email_verified_at IS NULL
+        RETURNING id`,
+      [userId],
+    );
+    return rows[0] ?? null;
+  } catch (error) {
+    return logAndRethrow("clearUnverifiedUserPassword", error);
+  }
+};
+
 export const updateUserPassword = async (
   userId: number,
   hashedPassword: string,

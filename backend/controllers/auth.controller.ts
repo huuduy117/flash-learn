@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import bcrypt from "bcrypt";
 import { Response } from "express";
 import {
+  clearUnverifiedUserPassword,
   createOAuthUser,
   createUser,
   findOAuthAccount,
@@ -15,6 +16,7 @@ import {
 import { AuthRequest } from "../middleware/auth";
 import { config } from "../config";
 import { logger } from "../logger";
+import { toPublicUser } from "../auth/public-user";
 import { setAuthCookies, clearAuthCookies } from "../auth/cookies";
 import {
   createRefreshTokenValue,
@@ -60,20 +62,6 @@ const EMAIL_VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
 const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;
 const OAUTH_STATE_COOKIE = "fl_oauth_state";
 const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
-
-const publicUser = (user: any) => ({
-  id: user.id,
-  name: user.name || user.email.split("@")[0],
-  email: user.email,
-  avatar: user.avatar ?? null,
-  streak: user.streak ?? 0,
-  emailVerified: Boolean(user.email_verified_at),
-  role: user.role ?? "user",
-  hasPassword:
-    typeof user.has_password === "boolean"
-      ? user.has_password
-      : Boolean(user.password_hash),
-});
 
 const requestMeta = (req: AuthRequest) => ({
   userAgent: req.get("user-agent") ?? null,
@@ -180,7 +168,7 @@ export const signup = async (req: AuthRequest, res: Response) => {
     logger.info({ userId }, "signup_success");
     return res.status(201).json({
       message: "User created successfully",
-      user: publicUser(user),
+      user: toPublicUser(user),
     });
   } catch (error) {
     logger.error({ err: error }, "signup_failed");
@@ -223,7 +211,7 @@ export const signin = async (req: AuthRequest, res: Response) => {
     logger.info({ userId: user.id }, "signin_success");
     return res.json({
       message: "Signed in successfully",
-      user: publicUser({ ...user, has_password: true }),
+      user: toPublicUser({ ...user, has_password: true }),
     });
   } catch (error) {
     logger.error({ err: error }, "signin_failed");
@@ -294,7 +282,7 @@ export const refresh = async (req: AuthRequest, res: Response) => {
     logger.debug({ userId: user.id }, "session_refreshed");
     return res.json({
       message: "Session refreshed",
-      user: publicUser(user),
+      user: toPublicUser(user),
     });
   } catch (error) {
     logger.error({ err: error }, "refresh_failed");
@@ -343,7 +331,7 @@ export const getProfile = async (req: AuthRequest, res: Response) => {
     noStore(res);
     return res.json({
       message: "Profile fetched successfully",
-      user: publicUser(user),
+      user: toPublicUser(user),
     });
   } catch (error) {
     logger.error({ err: error, userId: req.userId }, "get_profile_failed");
@@ -665,15 +653,18 @@ export const googleOAuthCallback = async (req: AuthRequest, res: Response) => {
       const existingByEmail = await getUserByEmail(googleUser.email);
       if (existingByEmail) {
         user = existingByEmail;
+        if (!existingByEmail.email_verified_at) {
+          // Clear any pre-registered unverified password & revoke sessions so
+          // a prior squatter cannot hijack the verified Google owner's account.
+          await clearUnverifiedUserPassword(existingByEmail.id);
+          await revokeAllUserTokens(existingByEmail.id);
+        }
         await linkOAuthAccount(
           existingByEmail.id,
           "google",
           googleUser.sub,
           googleUser.email,
         );
-        if (!existingByEmail.email_verified_at) {
-          await markUserEmailVerified(existingByEmail.id);
-        }
       } else {
         const displayName =
           googleUser.name?.trim() || googleUser.email.split("@")[0];

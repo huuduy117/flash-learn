@@ -35,7 +35,6 @@ Edit `backend/.env`:
    - `RESEND_API_KEY` & `EMAIL_FROM` (when omitted locally, verification/reset links print to backend logs)
    - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL` (enables **Continue with Google**)
    - `SUPABASE_URL` & `SUPABASE_SERVICE_ROLE_KEY` (enables avatar and card image uploads)
-   - `SENTRY_DSN` (reports 5xx backend errors)
 
 Ensure `frontend/.env.local` contains:
 

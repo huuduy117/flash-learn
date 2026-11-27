@@ -8,6 +8,7 @@ import {
   deleteUserById,
 } from "../db/queries";
 import { clearAuthCookies } from "../auth/cookies";
+import { toPublicUser } from "../auth/public-user";
 import { logger } from "../logger";
 import type { UpdateProfileInput } from "../shared/schemas";
 
@@ -32,20 +33,6 @@ export function getSupabaseClient(): SupabaseClient {
 
 const AVATAR_BUCKET = "avatars";
 
-const mapUser = (user: any) => ({
-  id: user.id,
-  name: user.name || user.email.split("@")[0],
-  email: user.email,
-  avatar: user.avatar ?? null,
-  streak: user.streak ?? 0,
-  emailVerified: Boolean(user.email_verified_at),
-  role: user.role ?? "user",
-  hasPassword:
-    typeof user.has_password === "boolean"
-      ? user.has_password
-      : Boolean(user.password_hash),
-});
-
 // GET /api/users/me
 export const getMe = async (req: AuthRequest, res: Response) => {
   try {
@@ -61,7 +48,7 @@ export const getMe = async (req: AuthRequest, res: Response) => {
         .json({ message: "User not found", code: "USER_NOT_FOUND" });
     }
 
-    return res.json({ user: mapUser(user) });
+    return res.json({ user: toPublicUser(user) });
   } catch (error) {
     logger.error({ err: error, userId: req.userId }, "get_me_failed");
     return res
@@ -89,7 +76,7 @@ export const updateMe = async (req: AuthRequest, res: Response) => {
 
     return res.json({
       message: "Profile updated successfully",
-      user: mapUser(updated),
+      user: toPublicUser(updated),
     });
   } catch (error) {
     logger.error({ err: error, userId: req.userId }, "update_me_failed");
@@ -173,7 +160,7 @@ export const uploadAvatar = async (req: AuthRequest, res: Response) => {
 
     return res.json({
       message: "Avatar uploaded successfully",
-      user: mapUser(updated),
+      user: toPublicUser(updated),
     });
   } catch (error) {
     logger.error({ err: error, userId: req.userId }, "upload_avatar_failed");

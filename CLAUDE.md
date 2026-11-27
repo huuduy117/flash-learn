@@ -38,12 +38,12 @@ via `npm run sync:shared`. `backend/tests/shared-schemas.test.ts` fails if a cop
 The app is two independently deployed projects: backend (Express 5, Render, `:5000`) and frontend (Next.js 16 App Router, Vercel, `:3001` or `:3000` in dev). They talk over HTTP with httpOnly cookie auth.
 
 **Backend** (`backend/`):
-- `backend/src/app.ts` — `createApp()` builds the Express app (`helmet`, CORS, cookie parsing, `originGuard`, `globalLimiter`, pino HTTP logging with `x-request-id`, DB readiness probe in `/api/health`, central JSON error handler + `captureException`).
+- `backend/src/app.ts` — `createApp()` builds the Express app (`helmet`, DB readiness probe in `/api/health` mounted before limiters, CORS, cookie parsing, `originGuard`, `globalLimiter`, pino HTTP logging with `x-request-id`, central JSON error handler).
 - `backend/src/index.ts` — `listen`, daily cleanup for stale `refresh_tokens` and `verification_tokens`, and graceful shutdown.
 - `backend/config.ts` — env parsing (`config` + `assertAuthConfig`). Default dev `CORS_ORIGINS` allows both `3001` and `3000`. Production boot fails if `JWT_SECRET` is missing or `< 16` chars.
-- `backend/auth/` — JWT sign/verify, httpOnly cookies (`fl_access`, `fl_refresh`, `fl_session`).
+- `backend/auth/` — JWT sign/verify, `toPublicUser`, httpOnly cookies (`fl_access`, `fl_refresh`, `fl_session`).
 - `backend/middleware/` — `auth`, `rateLimit` (`express-rate-limit`, single source), `originGuard`, `validate`.
-- `backend/services/` — `srs.service.ts`, `content.service.ts`, `email.service.ts` (Resend / dev log / test outbox), `oauth.service.ts` (Google OAuth PKCE), `monitoring.ts` (optional Sentry HTTP Store), and modular `ai/` (`openrouter.client.ts`, `document-parser.ts`, `prompts.ts`).
+- `backend/services/` — `srs.service.ts`, `content.service.ts`, `email.service.ts` (Resend / dev preview / test outbox; fails closed in prod if key missing), `oauth.service.ts` (Google OAuth PKCE), and modular `ai/` (`openrouter.client.ts`, `document-parser.ts`, `prompts.ts`).
 - `backend/db/` — `db` (pg pool), `queries.ts` (logs + re-throws raw pg errors), `refresh-tokens.ts`, `verification-tokens.ts`, `schema.sql`.
 - `backend/migrations/` — ESM `node-pg-migrate` files through `1798000000000_m1-auth-lifecycle.js`.
 
@@ -66,5 +66,5 @@ The app is two independently deployed projects: backend (Express 5, Render, `:50
 
 ## 5. Environment files
 
-- `backend/.env` (from `backend/.env.example`) — `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGINS`, `APP_URL`, `API_PUBLIC_URL`, `OPENROUTER_API_KEY`, optional `RESEND_API_KEY`, `GOOGLE_CLIENT_ID`/`SECRET`, `SUPABASE_URL`/`SERVICE_ROLE_KEY`, `SENTRY_DSN`, `TEST_DATABASE_URL`.
+- `backend/.env` (from `backend/.env.example`) — `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGINS`, `APP_URL`, `API_PUBLIC_URL`, `OPENROUTER_API_KEY`, optional `RESEND_API_KEY`, `GOOGLE_CLIENT_ID`/`SECRET`, `SUPABASE_URL`/`SERVICE_ROLE_KEY`, `TEST_DATABASE_URL`.
 - `frontend/.env.local` — `NEXT_PUBLIC_API_URL=http://localhost:5000`.

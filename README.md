@@ -6,7 +6,7 @@ Nền tảng học **ngôn ngữ** & **kiến thức** bằng phương pháp Act
 - **Backend:** Express 5 + TypeScript + Helmet — cổng **5000**
 - **Database:** PostgreSQL (Supabase host qua pooler hoặc Postgres local)
 - **AI:** OpenRouter (chuỗi model miễn phí có fallback tự động + JSON parser an toàn)
-- **Auth & Security:** JWT ngắn hạn + refresh token xoay vòng trong **httpOnly cookie**, xác thực email, quên/đặt lại mật khẩu, Google OAuth (PKCE), Helmet, CSRF `originGuard`, tùy chọn Sentry
+- **Auth & Security:** JWT ngắn hạn + refresh token xoay vòng trong **httpOnly cookie**, xác thực email, quên/đặt lại mật khẩu, Google OAuth (PKCE), Helmet, CSRF `originGuard`
 
 > Repo gồm 2 project triển khai độc lập (`backend/` → Render, `frontend/` → Vercel).
 > Vì vậy `shared/schemas.ts` là nguồn duy nhất cho Zod schema; dùng `npm run sync:shared` để đồng bộ sang FE/BE và kiểm tra bằng `npm run check:shared`.
@@ -28,7 +28,7 @@ Nền tảng học **ngôn ngữ** & **kiến thức** bằng phương pháp Act
   - Đăng ký có gửi email xác thực (`/verify-email`), banner nhắc xác thực trên Library & Settings, gửi lại email xác thực.
   - Quên & đặt lại mật khẩu một lần (`/forgot-password`, `/reset-password`) qua Resend (hoặc in link ra log ở local dev).
   - Đổi / đặt mật khẩu và đăng xuất khỏi tất cả thiết bị (`/settings`), hỗ trợ Google OAuth 2.0 PKCE.
-  - `helmet` security headers, `/api/health` kiểm tra kết nối DB (`200`/`503`), optional Sentry reporting.
+  - `helmet` security headers, `/api/health` kiểm tra kết nối DB (`200`/`503`) trước rate limiter.
 
 ---
 
@@ -77,7 +77,6 @@ Các biến quan trọng trong `backend/.env`:
 | `RESEND_API_KEY` / `EMAIL_FROM` | *(Tuỳ chọn)* Gửi email thật qua Resend; bỏ trống ở local sẽ in link ra console |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_CALLBACK_URL` | *(Tuỳ chọn)* Bật nút **Continue with Google** |
 | `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | *(Tuỳ chọn)* Upload avatar & ảnh thẻ lên Supabase Storage |
-| `SENTRY_DSN` | *(Tuỳ chọn)* Báo lỗi 5xx về Sentry |
 | `TEST_DATABASE_URL` | Database riêng cho integration test (bị xoá & migrate lại mỗi lần chạy) |
 
 Frontend cần `frontend/.env.local`:
@@ -186,11 +185,11 @@ Cấu hình tập trung duy nhất tại `backend/middleware/rateLimit.ts` (`exp
 
 ---
 
-## 9. Logging (pino) & Monitoring
+## 9. Logging (pino)
 
-- Mọi request có `x-request-id` (UUID). Đặt `LOG_PRETTY=true` khi dev để đọc dễ.
+- Mọi request có `requestId` (lấy từ header `x-request-id` hoặc sinh UUID). Đặt `LOG_PRETTY=true` khi dev để đọc dễ.
 - Token & duration gọi OpenRouter được log và ghi vào `ai_usage_logs`.
-- Lỗi 5xx tự động chuyển qua `backend/services/monitoring.ts` (gửi Sentry nếu `SENTRY_DSN` được cấu hình).
+- Mọi lỗi DB và unhandled error (5xx) được log có cấu trúc kèm `requestId`, `path`, `method`.
 
 ---
 
@@ -259,14 +258,14 @@ npm run test:e2e
 ```text
 .
 ├── backend/
-│   ├── auth/                 # JWT, cookie helpers, refresh token
-│   ├── config.ts             # env parsing (cookie/CORS/email/OAuth/Sentry/log)
+│   ├── auth/                 # JWT, cookie helpers, refresh token, public-user mapper
+│   ├── config.ts             # env parsing (cookie/CORS/email/OAuth/log)
 │   ├── controllers/          # auth, deck, card, session, ai, user
 │   ├── db/                   # pool, queries, refresh-tokens, verification-tokens, schema.sql
 │   ├── logger.ts             # pino
 │   ├── middleware/           # auth, rateLimit, originGuard, validate
 │   ├── migrations/           # node-pg-migrate ESM migrations
-│   ├── services/             # srs, content, email, oauth, monitoring, ai/
+│   ├── services/             # srs, content, email, oauth, ai/
 │   ├── shared/schemas.ts     # bản copy (auto-generated)
 │   ├── src/app.ts            # createApp() (Helmet, CORS, routes, health)
 │   ├── src/index.ts          # listen + housekeeping + graceful shutdown

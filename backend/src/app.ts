@@ -18,7 +18,6 @@ import userRoutes from "../routes/user.routes";
 import { config, assertAuthConfig } from "../config";
 import { logger } from "../logger";
 import { db } from "../db/index";
-import { captureException } from "../services/monitoring";
 import { globalLimiter } from "../middleware/rateLimit";
 import { originGuard } from "../middleware/originGuard";
 
@@ -66,6 +65,25 @@ export const createApp = () => {
     }),
   );
 
+  // Health check runs before originGuard and globalLimiter so probes never get 429.
+  app.get("/api/health", async (req, res) => {
+    let dbUp = false;
+    try {
+      await db.query("SELECT 1");
+      dbUp = true;
+    } catch {
+      dbUp = false;
+    }
+
+    return res.status(dbUp ? 200 : 503).json({
+      ok: dbUp,
+      db: dbUp ? "up" : "down",
+      service: "FlashLearn API",
+      time: new Date().toISOString(),
+      requestId: (req as any).id,
+    });
+  });
+
   app.use(
     cors({
       origin: config.corsOrigins,
@@ -89,25 +107,6 @@ export const createApp = () => {
   app.use("/api/cards", cardRoutes);
   app.use("/api/ai", aiRoutes);
   app.use("/api/sessions", sessionRoutes);
-
-  // Health check (liveness + DB readiness)
-  app.get("/api/health", async (req, res) => {
-    let dbUp = false;
-    try {
-      await db.query("SELECT 1");
-      dbUp = true;
-    } catch {
-      dbUp = false;
-    }
-
-    return res.status(dbUp ? 200 : 503).json({
-      ok: dbUp,
-      db: dbUp ? "up" : "down",
-      service: "FlashLearn API",
-      time: new Date().toISOString(),
-      requestId: (req as any).id,
-    });
-  });
 
   app.get("/", (_req, res) => {
     res.json({ message: "Flashcard API is running" });
@@ -138,14 +137,6 @@ export const createApp = () => {
       { err, requestId: (req as any).id, path: req.path, method: req.method },
       "unhandled_request_error",
     );
-
-    if (status >= 500) {
-      captureException(err, {
-        requestId: (req as any).id,
-        path: req.path,
-        method: req.method,
-      });
-    }
 
     return res.status(status >= 400 && status < 600 ? status : 500).json({
       message: "Internal server error",

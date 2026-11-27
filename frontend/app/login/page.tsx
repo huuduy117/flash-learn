@@ -15,8 +15,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { BrandMark } from "@/components/brand-mark";
 import { GoogleOAuthButton } from "@/components/oauth-google-button";
@@ -45,7 +43,6 @@ function LoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
   const handleAutoFill = (fillEmail: string, fillPass: string) => {
@@ -152,19 +149,7 @@ function LoginForm() {
                   </div>
                 </Field>
 
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Checkbox
-                      id="remember"
-                      checked={rememberMe}
-                      onCheckedChange={(checked) =>
-                        setRememberMe(checked as boolean)
-                      }
-                    />
-                    <Label htmlFor="remember" className="text-sm font-normal">
-                      Keep me signed in
-                    </Label>
-                  </div>
+                <div className="flex justify-end">
                   <Link
                     href="/forgot-password"
                     className="text-sm text-primary hover:underline"

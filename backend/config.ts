@@ -91,8 +91,6 @@ export const config = {
     },
   },
 
-  sentryDsn: process.env.SENTRY_DSN?.trim() || "",
-
   rateLimitDisabled: isTest || parseBool(process.env.RATE_LIMIT_DISABLED, false),
 
   logLevel: process.env.LOG_LEVEL ?? (isTest ? "silent" : "info"),

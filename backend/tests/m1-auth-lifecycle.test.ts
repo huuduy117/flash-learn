@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
 import helmet from "helmet";
 import { beforeEach, describe, expect, it } from "vitest";
+import { toPublicUser } from "../auth/public-user";
+import { config } from "../config";
 import {
   createVerificationTokenValue,
   hashVerificationToken,
@@ -9,6 +11,7 @@ import {
   clearTestEmailOutbox,
   getTestEmailOutbox,
   sendPasswordResetEmail,
+  sendTransactionalEmail,
   sendVerificationEmail,
 } from "../services/email.service";
 import {
@@ -178,5 +181,57 @@ describe("HTTP security headers, app boot & auth providers", () => {
 
     getProviders({} as any, mockRes);
     expect(payload).toEqual({ google: expect.any(Boolean) });
+  });
+});
+
+describe("toPublicUser & production email guard", () => {
+  it("maps DB user rows cleanly with email fallback and flags", () => {
+    const mapped = toPublicUser({
+      id: 7,
+      name: "",
+      email: "learner@example.com",
+      avatar: null,
+      streak: 3,
+      email_verified_at: "2026-11-27T00:00:00Z",
+      role: "admin",
+      has_password: false,
+    });
+
+    expect(mapped).toEqual({
+      id: 7,
+      name: "learner",
+      email: "learner@example.com",
+      avatar: null,
+      streak: 3,
+      emailVerified: true,
+      role: "admin",
+      hasPassword: false,
+    });
+  });
+
+  it("throws in production when RESEND_API_KEY is missing instead of silently logging tokens", async () => {
+    const prevTest = config.isTest;
+    const prevProd = config.isProd;
+    const prevKey = config.email.resendApiKey;
+
+    config.isTest = false;
+    config.isProd = true;
+    config.email.resendApiKey = "";
+
+    try {
+      await expect(
+        sendTransactionalEmail({
+          to: "user@example.com",
+          subject: "Reset",
+          html: "<p>test</p>",
+          text: "test",
+          actionUrl: "https://example.com/reset-password?token=secret",
+        }),
+      ).rejects.toThrow(/RESEND_API_KEY missing/);
+    } finally {
+      config.isTest = prevTest;
+      config.isProd = prevProd;
+      config.email.resendApiKey = prevKey;
+    }
   });
 });

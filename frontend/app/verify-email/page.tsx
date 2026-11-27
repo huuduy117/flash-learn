@@ -16,6 +16,24 @@ import {
 } from "@/components/ui/card";
 import { BrandMark } from "@/components/brand-mark";
 
+const verifyRequests = new Map<string, Promise<{ message: string }>>();
+
+/**
+ * Deduplicate verification calls per token so Strict Mode double-mounts or
+ * auth hydration never fire the single-use verification token twice.
+ */
+function verifyTokenOnce(token: string): Promise<{ message: string }> {
+  let pending = verifyRequests.get(token);
+  if (!pending) {
+    pending = authService.verifyEmail(token).catch((err) => {
+      verifyRequests.delete(token);
+      throw err;
+    });
+    verifyRequests.set(token, pending);
+  }
+  return pending;
+}
+
 function VerifyEmailContent() {
   const searchParams = useSearchParams();
   const token = searchParams.get("token")?.trim() ?? "";
@@ -34,15 +52,12 @@ function VerifyEmailContent() {
     if (!token) return;
     let active = true;
 
-    authService
-      .verifyEmail(token)
+    verifyTokenOnce(token)
       .then(async (res) => {
         if (!active) return;
         setStatus("verified");
         setMessage(res.message || "Your email address has been verified.");
-        if (isAuthenticated) {
-          await refreshProfile();
-        }
+        void refreshProfile();
       })
       .catch((error: any) => {
         if (!active) return;
@@ -56,7 +71,7 @@ function VerifyEmailContent() {
     return () => {
       active = false;
     };
-  }, [token, isAuthenticated, refreshProfile]);
+  }, [token, refreshProfile]);
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-[var(--paper-bg)] p-4">

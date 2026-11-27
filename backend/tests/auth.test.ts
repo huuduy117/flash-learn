@@ -1,4 +1,8 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  clearTestEmailOutbox,
+  getTestEmailOutbox,
+} from "../services/email.service";
 import {
   cookieValue,
   hasCookieFlag,
@@ -10,6 +14,15 @@ import {
 beforeAll(async () => {
   await truncateAll();
 });
+
+beforeEach(() => {
+  clearTestEmailOutbox();
+});
+
+const extractTokenFromActionUrl = (url?: string): string => {
+  if (!url) return "";
+  return new URL(url).searchParams.get("token") ?? "";
+};
 
 describe("POST /api/auth/signup", () => {
   it("creates a user and sets httpOnly access + refresh cookies", async () => {
@@ -162,5 +175,130 @@ describe("access control on protected routes", () => {
 
     expect(response.status).toBe(401);
     expect(response.body.code).toBe("TOKEN_EXPIRED");
+  });
+});
+
+describe("M1 auth lifecycle (email verify, password reset, security)", () => {
+  it("verifies email once from signup outbox and rejects token replay", async () => {
+    const agent = newAgent();
+    const { response } = await signupAgent(agent);
+    expect(response.status).toBe(201);
+    expect(response.body.user.emailVerified).toBe(false);
+
+    // Wait one microtask tick for fire-and-forget outbox write.
+    await new Promise((r) => setTimeout(r, 20));
+    const outbox = getTestEmailOutbox();
+    expect(outbox).toHaveLength(1);
+    const token = extractTokenFromActionUrl(outbox[0].actionUrl);
+    expect(token.length).toBeGreaterThanOrEqual(20);
+
+    const verify = await newAgent()
+      .post("/api/auth/verify-email")
+      .send({ token });
+    expect(verify.status).toBe(200);
+
+    const profile = await agent.get("/api/auth/profile");
+    expect(profile.status).toBe(200);
+    expect(profile.body.user.emailVerified).toBe(true);
+
+    const replay = await newAgent()
+      .post("/api/auth/verify-email")
+      .send({ token });
+    expect(replay.status).toBe(400);
+    expect(replay.body.code).toBe("INVALID_OR_EXPIRED_TOKEN");
+  });
+
+  it("handles forgot-password without leaking accounts, resets password, and revokes refresh tokens", async () => {
+    const agent = newAgent();
+    const { email, password } = await signupAgent(agent);
+    clearTestEmailOutbox();
+
+    const unknownRes = await newAgent()
+      .post("/api/auth/forgot-password")
+      .send({ email: "nonexistent@example.com" });
+    expect(unknownRes.status).toBe(200);
+    expect(getTestEmailOutbox()).toHaveLength(0);
+
+    const knownRes = await newAgent()
+      .post("/api/auth/forgot-password")
+      .send({ email });
+    expect(knownRes.status).toBe(200);
+
+    const outbox = getTestEmailOutbox();
+    expect(outbox).toHaveLength(1);
+    const resetToken = extractTokenFromActionUrl(outbox[0].actionUrl);
+    expect(resetToken.length).toBeGreaterThanOrEqual(20);
+
+    const nextPassword = "NewStrongPassword!1";
+    const resetRes = await newAgent()
+      .post("/api/auth/reset-password")
+      .send({ token: resetToken, password: nextPassword });
+    expect(resetRes.status).toBe(200);
+
+    // Old session refresh token must be revoked.
+    const oldRefresh = await agent.post("/api/auth/refresh");
+    expect(oldRefresh.status).toBe(401);
+
+    // Reset token cannot be reused.
+    const replay = await newAgent()
+      .post("/api/auth/reset-password")
+      .send({ token: resetToken, password: "AnotherPassword!2" });
+    expect(replay.status).toBe(400);
+    expect(replay.body.code).toBe("INVALID_OR_EXPIRED_TOKEN");
+
+    // Old password fails, new password succeeds.
+    const oldPassSignin = await newAgent()
+      .post("/api/auth/signin")
+      .send({ email, password });
+    expect(oldPassSignin.status).toBe(401);
+
+    const newPassSignin = await newAgent()
+      .post("/api/auth/signin")
+      .send({ email, password: nextPassword });
+    expect(newPassSignin.status).toBe(200);
+  });
+
+  it("validates change-password and revokes other devices while keeping caller signed in", async () => {
+    const deviceA = newAgent();
+    const { email, password } = await signupAgent(deviceA);
+
+    const deviceB = newAgent();
+    const signinB = await deviceB
+      .post("/api/auth/signin")
+      .send({ email, password });
+    expect(signinB.status).toBe(200);
+
+    const badChange = await deviceA
+      .post("/api/auth/change-password")
+      .send({ currentPassword: "WrongPassword123", newPassword: "UpdatedPass!1" });
+    expect(badChange.status).toBe(400);
+    expect(badChange.body.code).toBe("CURRENT_PASSWORD_INVALID");
+
+    const goodChange = await deviceA
+      .post("/api/auth/change-password")
+      .send({ currentPassword: password, newPassword: "UpdatedPass!1" });
+    expect(goodChange.status).toBe(200);
+
+    // Caller (deviceA) received a fresh valid session.
+    const profileA = await deviceA.get("/api/auth/profile");
+    expect(profileA.status).toBe(200);
+
+    // Other device's refresh token must be revoked.
+    const refreshB = await deviceB.post("/api/auth/refresh");
+    expect(refreshB.status).toBe(401);
+  });
+
+  it("revokes all sessions on POST /api/auth/revoke-all-sessions", async () => {
+    const agent = newAgent();
+    const { response } = await signupAgent(agent);
+    const refreshCookie = cookieValue(response, "fl_refresh");
+
+    const revokeRes = await agent.post("/api/auth/revoke-all-sessions");
+    expect(revokeRes.status).toBe(200);
+
+    const afterRevoke = await newAgent()
+      .post("/api/auth/refresh")
+      .set("Cookie", `fl_refresh=${encodeURIComponent(refreshCookie!)}`);
+    expect(afterRevoke.status).toBe(401);
   });
 });

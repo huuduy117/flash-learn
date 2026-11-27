@@ -41,7 +41,7 @@
 #### 3. Production Hardening ([app.ts](../backend/src/app.ts) & [config.ts](../backend/config.ts))
 - [x] Cài và gắn `helmet` với CSP/HSTS an toàn.
 - [x] Nâng cấp `GET /api/health` kiểm tra `SELECT 1` trên Postgres (trả `503` nếu DB down) + graceful shutdown (`SIGTERM`/`SIGINT` đóng HTTP server & `pg.Pool`).
-- [x] Tích hợp Sentry (`@sentry/node` & `@sentry/nextjs`, kích hoạt theo env `SENTRY_DSN`). *(Lightweight HTTP Store reporter trong `backend/services/monitoring.ts`, tự kích hoạt khi có `SENTRY_DSN`.)*
+- [ ] Tích hợp Sentry (`@sentry/node` & `@sentry/nextjs`, kích hoạt theo env `SENTRY_DSN`). *(Hoãn gắn `@sentry/node` thật tới lúc deploy production; đã gỡ HTTP client tự chế trong `monitoring.ts` theo review #9.)*
 
 #### 4. Frontend Auth, Legal & Đồng bộ UI (`/unslop`)
 - [x] Nối API thật cho [forgot-password/page.tsx](../frontend/app/forgot-password/page.tsx), thêm `/reset-password` và `/verify-email`.
@@ -50,6 +50,21 @@
 - [x] Đồng bộ hệ thiết kế **Warm Paper / Graphite + Terracotta Ink** cho `/login`, `/register`, `/forgot-password`, `/study`, `/decks/new`, `/paths`, `/decks/[id]/coach` và `/settings`.
 
 > **Nhật ký hoàn thành Milestone 1:** Đã hoàn thiện kiểm thử unit (`28/28` pass), build production FE/BE, bổ sung fallback CORS cho cả `localhost:3001` và `localhost:3000` trong [config.ts](../backend/config.ts), và dọn bỏ middleware rate-limit trùng lặp cũ (`backend/middleware/rate-limit.ts`), thống nhất dùng [rateLimit.ts](../backend/middleware/rateLimit.ts).
+
+### Milestone 1 — Audit & Security Fixes (Ponytail Review)
+
+**Must fix (Bugs & Security Risks):**
+- [x] **1. Tránh gọi `/api/auth/verify-email` 2 lần** ([verify-email/page.tsx](../frontend/app/verify-email/page.tsx)): Deduplicate request theo token và bỏ `isAuthenticated` khỏi `useEffect` deps để tránh Strict Mode / auth hydration gửi lại token dùng 1 lần và làm màn hình lật sang lỗi.
+- [x] **2. Chặn OAuth pre-hijacking** ([auth.controller.ts](../backend/controllers/auth.controller.ts), [queries.ts](../backend/db/queries.ts)): Khi Google OAuth liên kết vào tài khoản email chưa verify trước đó (`email_verified_at IS NULL`), xoá `password_hash = NULL` và gọi `revokeAllUserTokens` trước khi tạo phiên mới.
+- [x] **3. Chặn mất email im lặng & lộ token log ở production** ([email.service.ts](../backend/services/email.service.ts)): Khi `config.isProd && !config.email.resendApiKey`, throw lỗi ngay thay vì log link chứa token bản rõ ra server log.
+- [x] **4. Thêm timeout cho `fetch` ra bên ngoài** ([email.service.ts](../backend/services/email.service.ts), [oauth.service.ts](../backend/services/oauth.service.ts)): Gắn `signal: AbortSignal.timeout(10_000)` cho mọi lời gọi Resend và Google OAuth.
+
+**Should fix (Reliability, Tests & Lean):**
+- [x] **5. Đưa `GET /api/health` lên trước `globalLimiter` và `originGuard`** ([app.ts](../backend/src/app.ts)): Tránh uptime/proxy healthcheck bị dính `429 RATE_LIMITED`.
+- [x] **6. Bổ sung test tích hợp & unit cho vòng đời auth M1** ([auth.test.ts](../backend/tests/auth.test.ts), [m1-auth-lifecycle.test.ts](../backend/tests/m1-auth-lifecycle.test.ts)): Kiểm thử trọn vòng verify email, forgot/reset password (thu hồi refresh token cũ), change password, revoke-all-sessions, `toPublicUser`, và fail-closed khi thiếu `RESEND_API_KEY` ở production.
+- [x] **7. Xoá checkbox `"Keep me signed in"` không hoạt động** ([login/page.tsx](../frontend/app/login/page.tsx)): Gỡ bỏ state `rememberMe` giả để tránh hiểu nhầm bảo mật về thời hạn cookie.
+- [x] **8. Gom `publicUser` / `mapUser` thành helper dùng chung `toPublicUser`** ([public-user.ts](../backend/auth/public-user.ts), [auth.controller.ts](../backend/controllers/auth.controller.ts), [user.controller.ts](../backend/controllers/user.controller.ts)): Tránh lệch dữ liệu user giữa các endpoint.
+- [x] **9. Gỡ `backend/services/monitoring.ts` tự viết** ([app.ts](../backend/src/app.ts), [config.ts](../backend/config.ts)): Bỏ HTTP Store client tự chế (thiếu stack trace) cho đến khi cài `@sentry/node` thật khi deploy production.
 
 ---
 

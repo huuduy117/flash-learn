@@ -78,6 +78,12 @@ export async function sendTransactionalEmail(
       return;
     }
 
+    if (config.isProd) {
+      throw new Error(
+        "Email service is not configured (RESEND_API_KEY missing)",
+      );
+    }
+
     logger.info(
       {
         to: email.to,
@@ -102,6 +108,7 @@ export async function sendTransactionalEmail(
       html: email.html,
       text: email.text,
     }),
+    signal: AbortSignal.timeout(10_000),
   });
 
   if (!response.ok) {

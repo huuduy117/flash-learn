@@ -75,6 +75,7 @@ export async function exchangeGoogleCode({
       grant_type: "authorization_code",
       code_verifier: codeVerifier,
     }),
+    signal: AbortSignal.timeout(10_000),
   });
 
   if (!response.ok) {
@@ -103,6 +104,7 @@ export async function fetchGoogleUserInfo(
 ): Promise<GoogleUserInfo> {
   const response = await fetch(GOOGLE_USERINFO_ENDPOINT, {
     headers: { Authorization: `Bearer ${accessToken}` },
+    signal: AbortSignal.timeout(10_000),
   });
 
   if (!response.ok) {
