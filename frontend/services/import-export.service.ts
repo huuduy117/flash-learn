@@ -1,4 +1,5 @@
 import apiClient from "@/lib/api-client";
+import { triggerBlobDownload } from "@/lib/download";
 import { getErrorMessage } from "@/lib/error-handler";
 import type { DraftFlashcard } from "@/lib/types";
 import type { ImportCommitInput } from "@/lib/shared/schemas";
@@ -81,11 +82,6 @@ export const importExportService = {
     }
   },
 
-  getDeckExportUrl(deckId: number | string, format: "json" | "csv" | "tsv"): string {
-    const base = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
-    return `${base}/api/decks/${deckId}/export?format=${format}`;
-  },
-
   async downloadDeckExport(
     deckId: number | string,
     format: "json" | "csv" | "tsv",
@@ -96,14 +92,7 @@ export const importExportService = {
         `/api/decks/${deckId}/export?format=${format}`,
         { responseType: "blob" },
       );
-      const blobUrl = URL.createObjectURL(response.data);
-      const link = document.createElement("a");
-      link.href = blobUrl;
-      link.download = `${filenameBase}.${format}`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(blobUrl);
+      triggerBlobDownload(response.data, `${filenameBase}.${format}`);
     } catch (error) {
       throw new Error(getErrorMessage(error));
     }

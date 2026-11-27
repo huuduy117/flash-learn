@@ -6,6 +6,7 @@ import {
   createDeck,
   getFullUserExport,
   getUserById,
+  logAiUsage,
   markOnboardingCompleted,
   updateUserProfile,
   updateUserPreferences,
@@ -255,7 +256,21 @@ export const completeOnboarding = async (req: AuthRequest, res: Response) => {
       return res.status(401).json({ message: "Unauthorized", code: "NO_TOKEN" });
     }
 
+    const existingUser = await getUserById(userId);
+    if (!existingUser) {
+      return res
+        .status(404)
+        .json({ message: "User not found", code: "USER_NOT_FOUND" });
+    }
+
     const body = req.body as OnboardingCompleteInput;
+    if (body.useAi && existingUser.onboarding_completed_at) {
+      return res.status(409).json({
+        message: "Onboarding already completed; use deck AI generator instead.",
+        code: "ONBOARDING_ALREADY_COMPLETED",
+      });
+    }
+
     const updatedUser = await markOnboardingCompleted(userId, body.dailyGoal);
     if (!updatedUser) {
       return res
@@ -296,6 +311,15 @@ export const completeOnboarding = async (req: AuthRequest, res: Response) => {
           maxTokens: 2500,
           requestId: (req as any).id,
           parse: parseCardsArray,
+        });
+
+        await logAiUsage({
+          userId,
+          action: "onboarding_starter",
+          model: aiResult.model,
+          promptTokens: aiResult.promptTokens,
+          completionTokens: aiResult.completionTokens,
+          durationMs: aiResult.durationMs,
         });
 
         if (aiResult.data.length > 0) {
@@ -350,7 +374,20 @@ export const completeOnboarding = async (req: AuthRequest, res: Response) => {
       },
     );
 
-    const createdCards = await createCardsBulk(createdDeck.insertId, starterCards);
+    const createdCards = await createCardsBulk(
+      createdDeck.insertId,
+      starterCards.map((card) => ({
+        front: card.front,
+        back: card.back,
+        difficulty: card.difficulty ?? "medium",
+        extras: {
+          cardType: card.cardType ?? "basic",
+          hint: card.hint ?? null,
+          explanation: card.explanation ?? null,
+          metadata: card.metadata ?? {},
+        },
+      })),
+    );
 
     logger.info(
       {

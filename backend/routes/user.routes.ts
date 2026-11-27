@@ -1,6 +1,7 @@
 import express from "express";
 import multer from "multer";
 import { authMiddleware } from "../middleware/auth";
+import { aiLimiter } from "../middleware/rateLimit";
 import { validateBody } from "../middleware/validate";
 import {
   getMe,
@@ -35,10 +36,18 @@ router.put(
   validateBody(updatePreferencesSchema),
   updatePreferences,
 );
+const onboardingAiLimiter: express.RequestHandler = (req, res, next) => {
+  if (req.body?.useAi === true) {
+    return aiLimiter(req, res, next);
+  }
+  return next();
+};
+
 router.post(
   "/onboarding",
   authMiddleware,
   validateBody(onboardingCompleteSchema),
+  onboardingAiLimiter,
   completeOnboarding,
 );
 router.post("/avatar", authMiddleware, upload.single("avatar"), uploadAvatar);

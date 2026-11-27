@@ -121,6 +121,19 @@
 - [x] Thêm cấu hình `email_reminders_enabled`, `reminder_hour`, `timezone` trong `/settings`.
 - [x] Tạo job/endpoint cron bảo vệ bằng `CRON_SECRET` (`POST /api/cron/reminders`) gửi email tổng hợp số thẻ đến hạn hôm nay cho user có thẻ đến hạn hoặc sắp mất streak.
 
+### Milestone 3 — Audit & Security Fixes (Ponytail Review)
+
+#### Must fix
+- [x] **#1 Bulk insert drop fields:** Sửa `createCardsBulk` (`backend/db/queries.ts`) và các caller (`completeOnboarding`, `commitImportController`) để giữ đầy đủ `cardType`, `hint`, `explanation`, `imageUrl`, `audioUrl`, `metadata` (không nuốt lặng lẽ).
+- [x] **#2 Register onboarding redirect race:** Sửa `frontend/app/register/page.tsx` dùng `user.onboardingCompleted` trong `useEffect` để điều hướng user mới sang `/onboarding` thay vì race về `/`.
+- [x] **#3 Onboarding AI abuse & telemetry:** Chặn gọi AI onboarding lại khi user đã `onboarding_completed_at` (`409 ONBOARDING_ALREADY_COMPLETED`), gắn `aiLimiter` khi `useAi === true`, và gọi `logAiUsage` khi generate thành công.
+- [x] **#4 Sequential bulk insert round-trips:** Tối ưu `createCardsBulk` dùng multi-row `INSERT` theo batch 100 dòng trong 1 transaction thay vì 500 query tuần tự.
+
+#### Should fix
+- [x] **#5 CSV/TSV extra columns:** Sửa `frontend/components/import-deck-dialog.tsx` để bảo toàn `hint`, `explanation` và `metadata.phonetic` từ `preview.mapping` khi map `rawRows`.
+- [x] **#6 Reminder job scaling & race:** Lọc cooldown 20h + `LIMIT 200` ngay trong SQL, claim nguyên tử `last_reminder_sent_at` trước khi gửi, và gửi email theo batch song song 5 user (`backend/services/reminder.service.ts`).
+- [x] **#7 Export cleanup & preview deduplication:** Xoá dead helpers (`getDeckExportUrl`, `getAccountExportUrl`), tách shared `triggerBlobDownload` (`frontend/lib/download.ts`), và bỏ nhân đôi `cards` trong CSV/TSV `/api/decks/import/preview`.
+
 ---
 
 ### Milestone 4 — Growth Engine, Community Library & Lợi thế bản Pro

@@ -24,6 +24,7 @@ import {
   isValidTimezone,
 } from "../services/reminder.service";
 import { getStarterDeckTemplate } from "../services/starter-decks";
+import { normalizeBulkCardItem } from "../db/queries";
 import {
   importCommitSchema,
   onboardingCompleteSchema,
@@ -282,5 +283,73 @@ describe("Email study reminders & onboarding starter decks", () => {
         cards: [{ front: "Q", back: "A" }],
       }).success,
     ).toBe(false);
+  });
+
+  it("normalizes both flat and nested extras bulk insert items without dropping fields", () => {
+    const flatNormalized = normalizeBulkCardItem({
+      front: "serendipity",
+      back: "happy accident",
+      difficulty: "hard",
+      cardType: "vocabulary",
+      hint: "often unplanned",
+      explanation: "Coined by Horace Walpole",
+      imageUrl: "https://example.com/a.png",
+      audioUrl: "https://example.com/a.mp3",
+      metadata: { phonetic: "/ˌser.ənˈdɪp.ə.ti/" },
+    });
+
+    expect(flatNormalized).toEqual({
+      front: "serendipity",
+      back: "happy accident",
+      difficulty: "hard",
+      cardType: "vocabulary",
+      hint: "often unplanned",
+      explanation: "Coined by Horace Walpole",
+      imageUrl: "https://example.com/a.png",
+      audioUrl: "https://example.com/a.mp3",
+      metadata: JSON.stringify({ phonetic: "/ˌser.ənˈdɪp.ə.ti/" }),
+    });
+
+    const nestedNormalized = normalizeBulkCardItem({
+      front: "Q",
+      back: "A",
+      cardType: "basic",
+      hint: "flat hint",
+      extras: {
+        cardType: "cloze",
+        hint: "nested hint",
+        explanation: "nested explanation",
+        metadata: { sourceRef: "ch1" },
+      },
+    });
+
+    expect(nestedNormalized).toEqual({
+      front: "Q",
+      back: "A",
+      difficulty: "medium",
+      cardType: "cloze",
+      hint: "nested hint",
+      explanation: "nested explanation",
+      imageUrl: null,
+      audioUrl: null,
+      metadata: JSON.stringify({ sourceRef: "ch1" }),
+    });
+
+    const defaultNormalized = normalizeBulkCardItem({
+      front: "Front",
+      back: "Back",
+    });
+
+    expect(defaultNormalized).toEqual({
+      front: "Front",
+      back: "Back",
+      difficulty: "medium",
+      cardType: "basic",
+      hint: null,
+      explanation: null,
+      imageUrl: null,
+      audioUrl: null,
+      metadata: "{}",
+    });
   });
 });

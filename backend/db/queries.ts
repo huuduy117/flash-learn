@@ -514,8 +514,32 @@ export interface BulkCardInsertItem {
   front: string;
   back: string;
   difficulty?: string;
+  cardType?: CardExtras["cardType"];
+  hint?: CardExtras["hint"];
+  explanation?: CardExtras["explanation"];
+  imageUrl?: CardExtras["imageUrl"];
+  audioUrl?: CardExtras["audioUrl"];
+  metadata?: CardExtras["metadata"];
   extras?: CardExtras;
 }
+
+export const normalizeBulkCardItem = (item: BulkCardInsertItem) => {
+  const extras = item.extras ?? {};
+  const metadata = extras.metadata ?? item.metadata ?? {};
+  return {
+    front: item.front,
+    back: item.back,
+    difficulty: item.difficulty || "medium",
+    cardType: extras.cardType ?? item.cardType ?? "basic",
+    hint: extras.hint ?? item.hint ?? null,
+    explanation: extras.explanation ?? item.explanation ?? null,
+    imageUrl: extras.imageUrl ?? item.imageUrl ?? null,
+    audioUrl: extras.audioUrl ?? item.audioUrl ?? null,
+    metadata: JSON.stringify(metadata),
+  };
+};
+
+const BULK_INSERT_BATCH_SIZE = 100;
 
 export const createCardsBulk = async (
   deckId: number,
@@ -527,32 +551,45 @@ export const createCardsBulk = async (
     await client.query("BEGIN");
     const inserted: any[] = [];
 
-    for (const item of items) {
-      const extras = item.extras ?? {};
+    for (
+      let offset = 0;
+      offset < items.length;
+      offset += BULK_INSERT_BATCH_SIZE
+    ) {
+      const batch = items.slice(offset, offset + BULK_INSERT_BATCH_SIZE);
+      const values: unknown[] = [];
+      const placeholders: string[] = [];
+
+      batch.forEach((rawItem, idx) => {
+        const item = normalizeBulkCardItem(rawItem);
+        const base = idx * 10;
+        placeholders.push(
+          `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, 2.5, 0, 0, CURRENT_TIMESTAMP, $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8}, $${base + 9}, $${base + 10}::jsonb)`,
+        );
+        values.push(
+          deckId,
+          item.front,
+          item.back,
+          item.difficulty,
+          item.cardType,
+          item.hint,
+          item.explanation,
+          item.imageUrl,
+          item.audioUrl,
+          item.metadata,
+        );
+      });
+
       const { rows } = await client.query(
         `INSERT INTO cards (
            deck_id, front, back, difficulty, ease_factor, repetitions, interval_days, next_review,
            card_type, hint, explanation, image_url, audio_url, metadata
          )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, CURRENT_TIMESTAMP, $8, $9, $10, $11, $12, $13::jsonb)
+         VALUES ${placeholders.join(", ")}
          RETURNING *`,
-        [
-          deckId,
-          item.front,
-          item.back,
-          item.difficulty || "medium",
-          2.5,
-          0,
-          0,
-          extras.cardType ?? "basic",
-          extras.hint ?? null,
-          extras.explanation ?? null,
-          extras.imageUrl ?? null,
-          extras.audioUrl ?? null,
-          JSON.stringify(extras.metadata ?? {}),
-        ],
+        values,
       );
-      if (rows[0]) inserted.push(rows[0]);
+      inserted.push(...rows);
     }
 
     await client.query("COMMIT");

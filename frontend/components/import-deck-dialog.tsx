@@ -128,17 +128,58 @@ export function ImportDeckDialog({
   const mappedCards: DraftFlashcard[] = useMemo(() => {
     if (!preview) return [];
     if (preview.rawRows && preview.columns && preview.columns.length > 0) {
+      const mapping = preview.mapping;
+      const hintIndex =
+        mapping?.hintIndex !== null &&
+        mapping?.hintIndex !== undefined &&
+        mapping.hintIndex !== frontCol &&
+        mapping.hintIndex !== backCol
+          ? mapping.hintIndex
+          : null;
+      const explanationIndex =
+        mapping?.explanationIndex !== null &&
+        mapping?.explanationIndex !== undefined &&
+        mapping.explanationIndex !== frontCol &&
+        mapping.explanationIndex !== backCol
+          ? mapping.explanationIndex
+          : null;
+      const phoneticIndex =
+        mapping?.phoneticIndex !== null &&
+        mapping?.phoneticIndex !== undefined &&
+        mapping.phoneticIndex !== frontCol &&
+        mapping.phoneticIndex !== backCol
+          ? mapping.phoneticIndex
+          : null;
+
       return preview.rawRows
         .map((row) => {
           const front = (row[frontCol] ?? "").trim().slice(0, 500);
           const back = (row[backCol] ?? "").trim().slice(0, 2000);
           if (!front || !back) return null;
-          return {
+
+          const hint =
+            hintIndex !== null
+              ? (row[hintIndex] ?? "").trim().slice(0, 1000) || null
+              : null;
+          const explanation =
+            explanationIndex !== null
+              ? (row[explanationIndex] ?? "").trim().slice(0, 4000) || null
+              : null;
+          const phonetic =
+            phoneticIndex !== null
+              ? (row[phoneticIndex] ?? "").trim().slice(0, 120)
+              : "";
+
+          const draft: DraftFlashcard = {
             front,
             back,
-            cardType: "basic" as const,
-            difficulty: "medium" as const,
+            cardType: "basic",
+            difficulty: "medium",
+            ...(hint ? { hint } : {}),
+            ...(explanation ? { explanation } : {}),
+            ...(phonetic ? { metadata: { phonetic } } : {}),
           };
+          return draft;
         })
         .filter((c): c is NonNullable<typeof c> => c !== null)
         .slice(0, 500);

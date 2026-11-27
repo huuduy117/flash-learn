@@ -10,7 +10,6 @@ import {
   ImportParseError,
   capImportPreview,
   formatCardsToDelimited,
-  mapRowsToCards,
   parseAnkiApkg,
   parseDelimitedText,
   parseJsonImport,
@@ -72,8 +71,6 @@ export const previewImportController = async (
         const explicitDelim = ext === "tsv" ? "\t" : ext === "csv" ? "," : undefined;
         const { delimiter, rows } = parseDelimitedText(rawText, explicitDelim);
         const { headers, dataRows, mapping } = suggestColumnMapping(rows);
-        const cards = mapRowsToCards(dataRows, mapping);
-        const capped = capImportPreview(cards);
 
         return res.json({
           sourceFormat: delimiter === "\t" ? "tsv" : "csv",
@@ -81,9 +78,9 @@ export const previewImportController = async (
           columns: headers,
           rawRows: dataRows.slice(0, 500),
           mapping,
-          cards: capped.items,
-          totalDetected: capped.totalDetected,
-          truncated: capped.truncated,
+          cards: [],
+          totalDetected: dataRows.length,
+          truncated: dataRows.length > 500,
         });
       }
 
@@ -126,8 +123,6 @@ export const previewImportController = async (
     const explicitDelim = format === "tsv" ? "\t" : undefined;
     const { delimiter, rows } = parseDelimitedText(rawText, explicitDelim);
     const { headers, dataRows, mapping } = suggestColumnMapping(rows);
-    const cards = mapRowsToCards(dataRows, mapping);
-    const capped = capImportPreview(cards);
 
     return res.json({
       sourceFormat: delimiter === "\t" ? "tsv" : "csv",
@@ -135,9 +130,9 @@ export const previewImportController = async (
       columns: headers,
       rawRows: dataRows.slice(0, 500),
       mapping,
-      cards: capped.items,
-      totalDetected: capped.totalDetected,
-      truncated: capped.truncated,
+      cards: [],
+      totalDetected: dataRows.length,
+      truncated: dataRows.length > 500,
     });
   } catch (error) {
     if (error instanceof ImportParseError) {
@@ -212,7 +207,22 @@ export const commitImportController = async (
       });
     }
 
-    const createdCards = await createCardsBulk(targetDeckId, cards);
+    const createdCards = await createCardsBulk(
+      targetDeckId,
+      cards.map((card) => ({
+        front: card.front,
+        back: card.back,
+        difficulty: card.difficulty ?? "medium",
+        extras: {
+          cardType: card.cardType ?? "basic",
+          hint: card.hint ?? null,
+          explanation: card.explanation ?? null,
+          imageUrl: card.imageUrl ?? null,
+          audioUrl: card.audioUrl ?? null,
+          metadata: card.metadata ?? {},
+        },
+      })),
+    );
 
     logger.info(
       { userId, deckId: targetDeckId, count: createdCards.length },

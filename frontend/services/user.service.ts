@@ -1,4 +1,5 @@
 import apiClient from "@/lib/api-client";
+import { triggerBlobDownload } from "@/lib/download";
 import { getErrorMessage } from "@/lib/error-handler";
 import { User } from "@/context/auth-context";
 import type {
@@ -72,26 +73,13 @@ export const userService = {
     }
   },
 
-  /** Returns full account export URL (downloads with httpOnly session cookie). */
-  getAccountExportUrl(): string {
-    const base = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
-    return `${base}/api/users/me/export`;
-  },
-
   /** Downloads full account JSON export with automatic session refresh if needed. */
   async downloadAccountExport(): Promise<void> {
     try {
       const response = await apiClient.get<Blob>("/api/users/me/export", {
         responseType: "blob",
       });
-      const blobUrl = URL.createObjectURL(response.data);
-      const link = document.createElement("a");
-      link.href = blobUrl;
-      link.download = "flashlearn-export.json";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(blobUrl);
+      triggerBlobDownload(response.data, "flashlearn-export.json");
     } catch (error) {
       throw new Error(getErrorMessage(error));
     }

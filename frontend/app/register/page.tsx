@@ -23,7 +23,7 @@ import { GoogleOAuthButton } from "@/components/oauth-google-button";
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { signup, isAuthenticated, isInitializing } = useAuth();
+  const { user, signup, isAuthenticated, isInitializing } = useAuth();
   const { toast } = useToast();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -34,9 +34,9 @@ export default function RegisterPage() {
 
   useEffect(() => {
     if (!isInitializing && isAuthenticated) {
-      router.replace("/");
+      router.replace(user?.onboardingCompleted === false ? "/onboarding" : "/");
     }
-  }, [isAuthenticated, isInitializing, router]);
+  }, [isAuthenticated, isInitializing, router, user?.onboardingCompleted]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,7 +50,6 @@ export default function RegisterPage() {
         title: "Account created",
         description: "Let's set up your study goal and starter deck.",
       });
-      router.replace("/onboarding");
     } catch (error: any) {
       toast({
         title: "Could not create account",
