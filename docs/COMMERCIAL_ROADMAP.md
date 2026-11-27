@@ -106,20 +106,20 @@
 **Mục tiêu:** Đưa user đến "Aha moment" trong 60 giây và xây thói quen học mỗi ngày.
 
 #### 1. Onboarding 60 giây (`/onboarding`)
-- [ ] User đăng ký mới chưa có deck sẽ được dẫn qua 3 bước gọn: Chọn mục tiêu (`Language` / `Knowledge`) → Chọn chủ đề/trình độ & Daily Goal → Tự động tạo 1 bộ thẻ khởi đầu (10 thẻ) để vào học ngay lập tức (hoặc bỏ qua).
+- [x] User đăng ký mới chưa có deck sẽ được dẫn qua 3 bước gọn: Chọn mục tiêu (`Language` / `Knowledge`) → Chọn chủ đề/trình độ & Daily Goal → Tự động tạo 1 bộ thẻ khởi đầu (10 thẻ) để vào học ngay lập tức (hoặc bỏ qua).
 
 #### 2. Import / Export Đa định dạng
-- [ ] **Import**: CSV / TSV (tự nhận diện delimiter + preview mapping cột), Quizlet copy-paste (`term\tdefinition`), JSON backup, và Anki `.apkg` (giải nén zip/sqlite lấy deck cơ bản).
-- [ ] **Export**: CSV / JSON cho từng deck hoặc toàn bộ tài khoản (đáp ứng cả nhu cầu backup & quyền xuất dữ liệu).
+- [x] **Import**: CSV / TSV (tự nhận diện delimiter + preview mapping cột), Quizlet copy-paste (`term\tdefinition`), JSON backup, và Anki `.apkg` (giải nén zip/sqlite lấy deck cơ bản).
+- [x] **Export**: CSV / JSON cho từng deck hoặc toàn bộ tài khoản (đáp ứng cả nhu cầu backup & quyền xuất dữ liệu).
 
 #### 3. Analytics Dashboard (`/analytics` — sử dụng `recharts`)
-- [ ] Migration thêm `daily_goal INT DEFAULT 20`, `streak_freezes INT DEFAULT 0`, `last_freeze_used_at DATE` vào `users`.
-- [ ] API `GET /api/analytics/overview`: tỷ lệ nhớ (Retention Rate 7/30 ngày), biểu đồ số thẻ ôn theo ngày, dự báo số thẻ đến hạn 14–30 ngày tới, phân bổ trạng thái thẻ (`new / learning / review / relearning`), heatmap cả năm (365 ngày), top deck yếu nhất cần ôn.
-- [ ] Hiển thị vòng tiến độ **Daily Goal** trên Library & tính năng **Streak Freeze** (tự bảo vệ streak khi nghỉ 1 ngày — perk cho gói Pro).
+- [x] Migration thêm `daily_goal INT DEFAULT 20`, `streak_freezes INT DEFAULT 1`, `last_freeze_used_at DATE` vào `users`. *(Migration `1799000000000_m3-goals-freeze-reminders.js`.)*
+- [x] API `GET /api/analytics/overview`: tỷ lệ nhớ (Retention Rate 7/30 ngày), biểu đồ số thẻ ôn theo ngày, dự báo số thẻ đến hạn 14 ngày tới, phân bổ trạng thái thẻ (`new / learning / review / relearning`), heatmap cả năm (365 ngày), top deck yếu nhất cần ôn.
+- [x] Hiển thị thanh tiến độ **Daily Goal** trên Library & tính năng **Streak Freeze** (tự bảo vệ streak khi nghỉ 1 ngày).
 
 #### 4. Nhắc ôn bài tự động (Retention Loop)
-- [ ] Thêm cấu hình `email_reminders_enabled`, `reminder_hour`, `timezone` trong `/settings`.
-- [ ] Tạo job/endpoint cron bảo vệ bằng `CRON_SECRET` gửi email tổng hợp số thẻ đến hạn hôm nay cho user có thẻ đến hạn hoặc sắp mất streak.
+- [x] Thêm cấu hình `email_reminders_enabled`, `reminder_hour`, `timezone` trong `/settings`.
+- [x] Tạo job/endpoint cron bảo vệ bằng `CRON_SECRET` (`POST /api/cron/reminders`) gửi email tổng hợp số thẻ đến hạn hôm nay cho user có thẻ đến hạn hoặc sắp mất streak.
 
 ---
 

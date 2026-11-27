@@ -3,9 +3,11 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Bot, Play, Sparkles } from "lucide-react";
+import { ArrowLeft, Bot, Download, Play, Sparkles } from "lucide-react";
 import { AppSidebar } from "@/components/app-sidebar";
 import { FlashcardItem } from "@/components/flashcard-item";
+import { ImportDeckDialog } from "@/components/import-deck-dialog";
+import { importExportService } from "@/services/import-export.service";
 import type { CardFormPayload } from "@/components/add-card-dialog";
 import dynamic from "next/dynamic";
 
@@ -235,6 +237,48 @@ export default function DeckDetailPage() {
               </Link>
             </Button>
             <AddCardDialog deckType={deck.deckType} onAdd={handleAddCard} />
+            <ImportDeckDialog defaultDeckId={deckId} />
+            {cards.length > 0 && (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-9 rounded-lg px-3.5 text-sm font-medium"
+                  onClick={() =>
+                    importExportService
+                      .downloadDeckExport(deckId, "csv", deck.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "deck")
+                      .catch((err) =>
+                        toast({
+                          title: "Export failed",
+                          description: err.message,
+                          variant: "destructive",
+                        }),
+                      )
+                  }
+                >
+                  <Download className="mr-1.5 h-4 w-4" strokeWidth={1.5} />
+                  Export CSV
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-9 rounded-lg px-3.5 text-sm font-medium"
+                  onClick={() =>
+                    importExportService
+                      .downloadDeckExport(deckId, "json", deck.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "deck")
+                      .catch((err) =>
+                        toast({
+                          title: "Export failed",
+                          description: err.message,
+                          variant: "destructive",
+                        }),
+                      )
+                  }
+                >
+                  Export JSON
+                </Button>
+              </>
+            )}
           </div>
 
           {/* AI Input Box */}

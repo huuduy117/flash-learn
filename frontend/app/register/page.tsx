@@ -48,9 +48,9 @@ export default function RegisterPage() {
       await signup(name, email, password);
       toast({
         title: "Account created",
-        description: "Check your inbox for an email verification link.",
+        description: "Let's set up your study goal and starter deck.",
       });
-      router.replace("/");
+      router.replace("/onboarding");
     } catch (error: any) {
       toast({
         title: "Could not create account",

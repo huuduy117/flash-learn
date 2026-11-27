@@ -15,8 +15,17 @@ CREATE TABLE IF NOT EXISTS users (
   role TEXT NOT NULL CHECK(role IN ('user', 'admin')) DEFAULT 'user',
   onboarding_completed_at TIMESTAMP NULL,
   locale VARCHAR(8) NOT NULL DEFAULT 'en',
+  daily_goal INT NOT NULL DEFAULT 20 CHECK(daily_goal >= 1 AND daily_goal <= 500),
+  streak_freezes INT NOT NULL DEFAULT 1 CHECK(streak_freezes >= 0 AND streak_freezes <= 10),
+  last_freeze_used_at DATE NULL,
+  email_reminders_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  reminder_hour INT NOT NULL DEFAULT 19 CHECK(reminder_hour >= 0 AND reminder_hour <= 23),
+  timezone VARCHAR(64) NOT NULL DEFAULT 'UTC',
+  last_reminder_sent_at TIMESTAMP NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE INDEX IF NOT EXISTS idx_users_email_reminders ON users(email_reminders_enabled);
 
 -- Decks
 CREATE TABLE IF NOT EXISTS decks (

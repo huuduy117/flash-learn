@@ -91,6 +91,8 @@ export const config = {
     },
   },
 
+  cronSecret: process.env.CRON_SECRET?.trim() || "",
+
   rateLimitDisabled: isTest || parseBool(process.env.RATE_LIMIT_DISABLED, false),
 
   logLevel: process.env.LOG_LEVEL ?? (isTest ? "silent" : "info"),

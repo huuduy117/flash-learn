@@ -24,4 +24,8 @@ export const queryKeys = {
     all: ["paths"] as const,
     list: () => [...queryKeys.paths.all, "list"] as const,
   },
+  analytics: {
+    all: ["analytics"] as const,
+    overview: () => [...queryKeys.analytics.all, "overview"] as const,
+  },
 };

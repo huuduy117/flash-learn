@@ -7,8 +7,15 @@ import {
   updateMe,
   uploadAvatar,
   deleteMe,
+  updatePreferences,
+  completeOnboarding,
+  exportMe,
 } from "../controllers/user.controller";
-import { updateProfileSchema } from "../shared/schemas";
+import {
+  onboardingCompleteSchema,
+  updatePreferencesSchema,
+  updateProfileSchema,
+} from "../shared/schemas";
 
 const router = express.Router();
 
@@ -21,6 +28,19 @@ const upload = multer({
 router.get("/me", authMiddleware, getMe);
 router.put("/me", authMiddleware, validateBody(updateProfileSchema), updateMe);
 router.delete("/me", authMiddleware, deleteMe);
+router.get("/me/export", authMiddleware, exportMe);
+router.put(
+  "/preferences",
+  authMiddleware,
+  validateBody(updatePreferencesSchema),
+  updatePreferences,
+);
+router.post(
+  "/onboarding",
+  authMiddleware,
+  validateBody(onboardingCompleteSchema),
+  completeOnboarding,
+);
 router.post("/avatar", authMiddleware, upload.single("avatar"), uploadAvatar);
 
 export default router;

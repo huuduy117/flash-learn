@@ -94,6 +94,26 @@ export const changePasswordSchema = z.object({
 });
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 
+export const updatePreferencesSchema = z.object({
+  dailyGoal: z.coerce.number().int().min(1).max(500).optional(),
+  emailRemindersEnabled: z.boolean().optional(),
+  reminderHour: z.coerce.number().int().min(0).max(23).optional(),
+  timezone: z.string().trim().min(1).max(64).optional(),
+});
+export type UpdatePreferencesInput = z.infer<typeof updatePreferencesSchema>;
+
+export const onboardingCompleteSchema = z.object({
+  skipped: z.boolean().optional().default(false),
+  dailyGoal: z.coerce.number().int().min(1).max(500).optional().default(20),
+  track: deckTypeSchema.optional().default("language"),
+  topic: z.string().trim().max(255).optional().default(""),
+  sourceLang: z.string().trim().max(16).nullable().optional(),
+  targetLang: z.string().trim().max(16).nullable().optional(),
+  level: z.string().trim().max(32).nullable().optional(),
+  useAi: z.boolean().optional().default(false),
+});
+export type OnboardingCompleteInput = z.infer<typeof onboardingCompleteSchema>;
+
 export const createDeckSchema = z.object({
   name: z
     .string()
@@ -228,6 +248,20 @@ export const bulkCreateCardsSchema = z.object({
     .max(25, "At most 25 cards can be created at once"),
 });
 export type BulkCreateCardsInput = z.infer<typeof bulkCreateCardsSchema>;
+
+export const importCommitSchema = z
+  .object({
+    deckId: z.coerce.number().int().positive().optional(),
+    newDeck: createDeckSchema.optional(),
+    cards: z
+      .array(draftCardInputSchema)
+      .min(1, "At least one card is required")
+      .max(500, "At most 500 cards can be imported at once"),
+  })
+  .refine((val) => val.deckId !== undefined || val.newDeck !== undefined, {
+    message: "Provide either deckId or newDeck",
+  });
+export type ImportCommitInput = z.infer<typeof importCommitSchema>;
 
 export const aiPreviewSchema = z
   .object({

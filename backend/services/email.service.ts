@@ -176,3 +176,44 @@ export async function sendPasswordResetEmail({
     text: `Hi ${displayName},\n\nReset your FlashLearn password using this link (expires in 1 hour):\n${resetUrl}\n\nIf you did not request a reset, you can ignore this email.`,
   });
 }
+
+export async function sendStudyReminderEmail({
+  to,
+  name,
+  dueCount,
+  streak,
+  streakAtRisk,
+}: {
+  to: string;
+  name?: string | null;
+  dueCount: number;
+  streak: number;
+  streakAtRisk: boolean;
+}): Promise<void> {
+  const studyUrl = `${config.appUrl}/study/today`;
+  const displayName = name?.trim() || "there";
+  const subject = streakAtRisk
+    ? `Keep your ${streak}-day FlashLearn streak alive`
+    : `${dueCount} flashcard${dueCount === 1 ? "" : "s"} due today on FlashLearn`;
+
+  const body =
+    dueCount > 0
+      ? `You have ${dueCount} due flashcard${dueCount === 1 ? "" : "s"} waiting in your spaced-repetition queue${streak > 0 ? ` and a ${streak}-day study streak` : ""}. A 5-minute review today keeps recall sharp.`
+      : `You have a ${streak}-day study streak active. Open your library for a quick cram or practice session to keep today's streak unbroken.`;
+
+  await sendTransactionalEmail({
+    to,
+    subject,
+    actionUrl: studyUrl,
+    html: renderEmailLayout({
+      heading: "Your daily FlashLearn review is ready",
+      greeting: `Hi ${displayName},`,
+      body,
+      ctaLabel: dueCount > 0 ? `Review ${dueCount} due` : "Open FlashLearn",
+      ctaUrl: studyUrl,
+      footnote:
+        "You can adjust reminder hours or turn off daily reminders anytime in Settings.",
+    }),
+    text: `Hi ${displayName},\n\n${body}\n\nStart reviewing: ${studyUrl}\n\nManage reminder settings at ${config.appUrl}/settings`,
+  });
+}

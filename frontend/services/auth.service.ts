@@ -15,6 +15,13 @@ export interface AuthUser {
   emailVerified?: boolean;
   hasPassword?: boolean;
   role?: string;
+  onboardingCompleted?: boolean;
+  dailyGoal?: number;
+  streakFreezes?: number;
+  lastFreezeUsedAt?: string | null;
+  emailRemindersEnabled?: boolean;
+  reminderHour?: number;
+  timezone?: string;
 }
 
 export interface AuthResponse {

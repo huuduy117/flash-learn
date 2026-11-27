@@ -9,6 +9,7 @@ export default defineConfig({
       "tests/content.service.test.ts",
       "tests/ai-helpers.test.ts",
       "tests/m1-auth-lifecycle.test.ts",
+      "tests/m3-retention-analytics.test.ts",
     ],
     setupFiles: ["./tests/setup/env.ts"],
   },

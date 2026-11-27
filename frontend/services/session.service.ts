@@ -8,6 +8,10 @@ export interface StudyStats {
   studiedToday: number;
   studyDates: string[]; // "YYYY-MM-DD" strings, last 30 days
   lastStudyDate: string | null;
+  dailyGoal?: number;
+  goalProgress?: number;
+  streakFreezes?: number;
+  lastFreezeUsedAt?: string | null;
 }
 
 export interface CreateSessionRequest {

@@ -29,6 +29,10 @@ Nền tảng học **ngôn ngữ** & **kiến thức** bằng phương pháp Act
   - Quên & đặt lại mật khẩu một lần (`/forgot-password`, `/reset-password`) qua Resend (hoặc in link ra log ở local dev).
   - Đổi / đặt mật khẩu và đăng xuất khỏi tất cả thiết bị (`/settings`), hỗ trợ Google OAuth 2.0 PKCE.
   - `helmet` security headers, `/api/health` kiểm tra kết nối DB (`200`/`503`) trước rate limiter.
+- **Milestone 3 (Activation, Retention & Analytics):**
+  - Onboarding 3 bước (`/onboarding`) chọn track/mục tiêu/Daily Goal và tạo ngay bộ thẻ khởi đầu 10 thẻ (curated hoặc AI).
+  - **Import / Export đa định dạng:** CSV, TSV (auto-detect delimiter + mapping cột), Quizlet paste, JSON backup, và Anki `.apkg` (đọc trực tiếp bằng `node:sqlite`), xuất CSV/JSON theo deck hoặc toàn bộ tài khoản.
+  - **Learning Analytics (`/analytics`):** tỷ lệ nhớ 7/30 ngày, biểu đồ Recharts 30 ngày & dự báo 14 ngày tới, phân bổ trạng thái thẻ, heatmap 365 ngày, Daily Goal + Streak Freeze, và email nhắc ôn bài (`POST /api/cron/reminders` bảo vệ bởi `CRON_SECRET`).
 
 ---
 
@@ -113,6 +117,7 @@ Migrations nằm ở `backend/migrations/` (`node-pg-migrate` ESM):
 - `1796000000000_phase1-dual-track-and-rich-cards` — `deck_type`, ngôn ngữ/level/tags + `card_type`, `hint`, `explanation`, `metadata`
 - `1797000000000_phase3-learning-paths-and-ai-logs` — bảng `learning_paths` và `ai_usage_logs`
 - `1798000000000_m1-auth-lifecycle` — `email_verified_at`, `role`, `onboarding_completed_at`, `locale`, `password_hash` nullable + bảng `verification_tokens` và `oauth_accounts`
+- `1799000000000_m3-goals-freeze-reminders` — `daily_goal`, `streak_freezes`, `last_freeze_used_at`, `email_reminders_enabled`, `reminder_hour`, `timezone`, `last_reminder_sent_at` trên `users`
 
 Cũng có thể tham khảo toàn bộ schema mới nhất tại `backend/db/schema.sql`.
 

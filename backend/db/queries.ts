@@ -6,6 +6,11 @@ import {
   ReviewRating,
 } from "../services/srs.service";
 import { CardMetadata, CardType, DeckType } from "../services/content.service";
+import {
+  buildDailySeries,
+  buildForecastSeries,
+  calculateStreakUpdate,
+} from "../services/analytics.service";
 
 /**
  * Every query logs the original error and re-throws it unchanged. Wrapping it
@@ -38,14 +43,22 @@ export const createUser = async (
   }
 };
 
+const USER_PROFILE_COLUMNS = `
+  id, name, email, avatar, streak, last_study_date,
+  email_verified_at, role, locale,
+  onboarding_completed_at, daily_goal, streak_freezes, last_freeze_used_at,
+  email_reminders_enabled, reminder_hour, timezone,
+  (password_hash IS NOT NULL) AS has_password,
+  created_at
+`;
+
 export const getUserByEmail = async (email: string) => {
   try {
     if (!email || typeof email !== "string") {
       throw new Error("Invalid email format");
     }
     const { rows } = await db.query(
-      `SELECT id, name, email, password_hash, avatar, streak,
-              email_verified_at, role, locale, created_at
+      `SELECT password_hash, ${USER_PROFILE_COLUMNS}
          FROM users
         WHERE email = $1`,
       [email],
@@ -59,10 +72,7 @@ export const getUserByEmail = async (email: string) => {
 export const getUserById = async (id: number) => {
   try {
     const { rows } = await db.query(
-      `SELECT id, name, email, avatar, streak, last_study_date,
-              email_verified_at, role, locale,
-              (password_hash IS NOT NULL) AS has_password,
-              created_at
+      `SELECT ${USER_PROFILE_COLUMNS}
          FROM users
         WHERE id = $1`,
       [id],
@@ -76,8 +86,7 @@ export const getUserById = async (id: number) => {
 export const getUserAuthById = async (id: number) => {
   try {
     const { rows } = await db.query(
-      `SELECT id, name, email, password_hash, avatar, streak,
-              email_verified_at, role, locale
+      `SELECT password_hash, ${USER_PROFILE_COLUMNS}
          FROM users
         WHERE id = $1`,
       [id],
@@ -94,8 +103,7 @@ export const updateUserProfile = async (id: number, name: string) => {
       `UPDATE users
           SET name = $1
         WHERE id = $2
-        RETURNING id, name, email, avatar, streak, email_verified_at, role, locale,
-                  (password_hash IS NOT NULL) AS has_password`,
+        RETURNING ${USER_PROFILE_COLUMNS}`,
       [name, id],
     );
     return rows[0] ?? null;
@@ -110,13 +118,63 @@ export const updateUserAvatar = async (id: number, avatarUrl: string) => {
       `UPDATE users
           SET avatar = $1
         WHERE id = $2
-        RETURNING id, name, email, avatar, streak, email_verified_at, role, locale,
-                  (password_hash IS NOT NULL) AS has_password`,
+        RETURNING ${USER_PROFILE_COLUMNS}`,
       [avatarUrl, id],
     );
     return rows[0] ?? null;
   } catch (error) {
     return logAndRethrow("updateUserAvatar", error);
+  }
+};
+
+export const updateUserPreferences = async (
+  userId: number,
+  prefs: {
+    dailyGoal?: number;
+    emailRemindersEnabled?: boolean;
+    reminderHour?: number;
+    timezone?: string;
+  },
+) => {
+  try {
+    const { rows } = await db.query(
+      `UPDATE users
+          SET daily_goal = COALESCE($1, daily_goal),
+              email_reminders_enabled = COALESCE($2, email_reminders_enabled),
+              reminder_hour = COALESCE($3, reminder_hour),
+              timezone = COALESCE($4, timezone)
+        WHERE id = $5
+        RETURNING ${USER_PROFILE_COLUMNS}`,
+      [
+        prefs.dailyGoal ?? null,
+        prefs.emailRemindersEnabled ?? null,
+        prefs.reminderHour ?? null,
+        prefs.timezone ?? null,
+        userId,
+      ],
+    );
+    return rows[0] ?? null;
+  } catch (error) {
+    return logAndRethrow("updateUserPreferences", error);
+  }
+};
+
+export const markOnboardingCompleted = async (
+  userId: number,
+  dailyGoal?: number,
+) => {
+  try {
+    const { rows } = await db.query(
+      `UPDATE users
+          SET onboarding_completed_at = COALESCE(onboarding_completed_at, CURRENT_TIMESTAMP),
+              daily_goal = COALESCE($1, daily_goal)
+        WHERE id = $2
+        RETURNING ${USER_PROFILE_COLUMNS}`,
+      [dailyGoal ?? null, userId],
+    );
+    return rows[0] ?? null;
+  } catch (error) {
+    return logAndRethrow("markOnboardingCompleted", error);
   }
 };
 
@@ -845,6 +903,7 @@ export const updateUserStreak = async (userId: number) => {
       `SELECT
          streak,
          last_study_date,
+         streak_freezes,
          (CURRENT_DATE - last_study_date::date) AS days_diff
        FROM users
        WHERE id = $1`,
@@ -854,27 +913,56 @@ export const updateUserStreak = async (userId: number) => {
     const user = rows[0];
     if (!user) throw notFoundError("User not found");
 
-    const daysDiff: number | null = user.days_diff;
-    const currentStreak: number = user.streak ?? 0;
+    const outcome = calculateStreakUpdate({
+      currentStreak: user.streak ?? 0,
+      daysDiff: user.days_diff,
+      streakFreezes: user.streak_freezes ?? 0,
+    });
 
-    if (daysDiff === 0) {
-      logger.debug({ userId, streak: currentStreak }, "streak_unchanged");
-      return { streak: currentStreak, changed: false };
+    if (!outcome.changed) {
+      logger.debug({ userId, streak: outcome.streak }, "streak_unchanged");
+      return {
+        streak: outcome.streak,
+        changed: false,
+        freezeUsed: false,
+        streakFreezes: outcome.remainingFreezes,
+      };
     }
 
-    const newStreak = daysDiff === 1 ? currentStreak + 1 : 1;
-
-    await db.query(
-      "UPDATE users SET streak = $1, last_study_date = CURRENT_DATE WHERE id = $2",
-      [newStreak, userId],
-    );
+    if (outcome.freezeUsed) {
+      await db.query(
+        `UPDATE users
+            SET streak = $1,
+                streak_freezes = $2,
+                last_freeze_used_at = (CURRENT_DATE - INTERVAL '1 day')::date,
+                last_study_date = CURRENT_DATE
+          WHERE id = $3`,
+        [outcome.streak, outcome.remainingFreezes, userId],
+      );
+    } else {
+      await db.query(
+        "UPDATE users SET streak = $1, last_study_date = CURRENT_DATE WHERE id = $2",
+        [outcome.streak, userId],
+      );
+    }
 
     logger.info(
-      { userId, previous: currentStreak, streak: newStreak, daysDiff },
+      {
+        userId,
+        previous: user.streak ?? 0,
+        streak: outcome.streak,
+        daysDiff: user.days_diff,
+        freezeUsed: outcome.freezeUsed,
+      },
       "streak_updated",
     );
 
-    return { streak: newStreak, changed: true };
+    return {
+      streak: outcome.streak,
+      changed: true,
+      freezeUsed: outcome.freezeUsed,
+      streakFreezes: outcome.remainingFreezes,
+    };
   } catch (error) {
     return logAndRethrow("updateUserStreak", error);
   }
@@ -883,7 +971,9 @@ export const updateUserStreak = async (userId: number) => {
 export const getStudyStats = async (userId: number) => {
   try {
     const { rows: userRows } = await db.query(
-      "SELECT streak, last_study_date FROM users WHERE id = $1",
+      `SELECT streak, last_study_date, daily_goal, streak_freezes, last_freeze_used_at
+         FROM users
+        WHERE id = $1`,
       [userId],
     );
     const user = userRows[0];
@@ -920,6 +1010,12 @@ export const getStudyStats = async (userId: number) => {
     const sessionsToday = Number(sessionTodayRows[0]?.sessionsToday ?? 0);
 
     const studiedToday = reviewsToday > 0 ? reviewsToday : sessionsToday;
+    const dailyGoal = Number(user?.daily_goal ?? 20);
+    const streakFreezes = Number(user?.streak_freezes ?? 0);
+    const goalProgress =
+      dailyGoal > 0
+        ? Math.min(100, Math.round((studiedToday / dailyGoal) * 100))
+        : 0;
 
     const { rows: dateRows } = await db.query(
       `SELECT DISTINCT study_date
@@ -946,6 +1042,12 @@ export const getStudyStats = async (userId: number) => {
       totalDueCards,
       studiedToday,
       studyDates,
+      dailyGoal,
+      goalProgress,
+      streakFreezes,
+      lastFreezeUsedAt: user?.last_freeze_used_at
+        ? String(user.last_freeze_used_at).slice(0, 10)
+        : null,
     };
   } catch (error) {
     return logAndRethrow("getStudyStats", error);
@@ -1048,5 +1150,239 @@ export const deleteLearningPath = async (id: number, userId: number) => {
     return rowCount ?? 0;
   } catch (error) {
     return logAndRethrow("deleteLearningPath", error);
+  }
+};
+
+// ─── ANALYTICS & FULL ACCOUNT EXPORT (MILESTONE 3) ────────────────────────────
+
+export const getFullUserExport = async (userId: number) => {
+  try {
+    const user = await getUserById(userId);
+    if (!user) throw notFoundError("User not found");
+
+    const { rows: deckRows } = await db.query(
+      `SELECT id, name, topic, description, deck_type, source_lang, target_lang,
+              level, tags, is_public, created_at, updated_at
+         FROM decks
+        WHERE user_id = $1
+        ORDER BY id ASC`,
+      [userId],
+    );
+
+    const { rows: cardRows } = await db.query(
+      `SELECT c.id, c.deck_id, c.front, c.back, c.card_type, c.hint, c.explanation,
+              c.image_url, c.audio_url, c.metadata, c.difficulty, c.repetitions,
+              c.ease_factor, c.interval_days, c.lapses, c.state, c.last_reviewed_at,
+              c.next_review, c.created_at
+         FROM cards c
+         INNER JOIN decks d ON d.id = c.deck_id
+        WHERE d.user_id = $1
+        ORDER BY c.deck_id ASC, c.id ASC`,
+      [userId],
+    );
+
+    const cardsByDeck = new Map<number, any[]>();
+    for (const c of cardRows) {
+      const list = cardsByDeck.get(c.deck_id) ?? [];
+      list.push({
+        front: c.front,
+        back: c.back,
+        cardType: c.card_type ?? "basic",
+        difficulty: c.difficulty ?? "medium",
+        hint: c.hint ?? null,
+        explanation: c.explanation ?? null,
+        imageUrl: c.image_url ?? null,
+        audioUrl: c.audio_url ?? null,
+        metadata: c.metadata ?? {},
+        repetitions: c.repetitions,
+        easeFactor: Number(c.ease_factor),
+        intervalDays: Number(c.interval_days),
+        lapses: c.lapses,
+        state: c.state,
+        nextReview: c.next_review,
+      });
+      cardsByDeck.set(c.deck_id, list);
+    }
+
+    return {
+      exportedAt: new Date().toISOString(),
+      user: {
+        name: user.name,
+        email: user.email,
+        streak: user.streak ?? 0,
+        dailyGoal: Number(user.daily_goal ?? 20),
+        timezone: user.timezone ?? "UTC",
+      },
+      decks: deckRows.map((d: any) => ({
+        name: d.name,
+        topic: d.topic ?? "",
+        description: d.description ?? "",
+        deckType: d.deck_type ?? "knowledge",
+        sourceLang: d.source_lang ?? null,
+        targetLang: d.target_lang ?? null,
+        level: d.level ?? null,
+        tags: d.tags ?? [],
+        cards: cardsByDeck.get(d.id) ?? [],
+      })),
+    };
+  } catch (error) {
+    return logAndRethrow("getFullUserExport", error);
+  }
+};
+
+export const getAnalyticsOverview = async (userId: number) => {
+  try {
+    const { rows: userRows } = await db.query(
+      `SELECT streak, daily_goal, streak_freezes, last_freeze_used_at
+         FROM users
+        WHERE id = $1`,
+      [userId],
+    );
+    const user = userRows[0];
+
+    const { rows: summaryRows } = await db.query(
+      `SELECT
+         COUNT(*)::int AS "totalReviews30d",
+         COUNT(CASE WHEN reviewed_at >= CURRENT_DATE - INTERVAL '6 days' THEN 1 END)::int AS "totalReviews7d",
+         COUNT(CASE WHEN reviewed_at::date = CURRENT_DATE THEN 1 END)::int AS "studiedToday",
+         COUNT(CASE WHEN rating != 'again' THEN 1 END)::int AS "passed30d",
+         COUNT(CASE WHEN reviewed_at >= CURRENT_DATE - INTERVAL '6 days' AND rating != 'again' THEN 1 END)::int AS "passed7d",
+         ROUND(AVG(response_time_ms) FILTER (WHERE response_time_ms IS NOT NULL))::int AS "avgResponseTimeMs"
+       FROM review_logs
+      WHERE user_id = $1
+        AND reviewed_at >= CURRENT_DATE - INTERVAL '29 days'`,
+      [userId],
+    );
+    const sumRow = summaryRows[0] ?? {};
+    const total30 = Number(sumRow.totalReviews30d ?? 0);
+    const total7 = Number(sumRow.totalReviews7d ?? 0);
+    const passed30 = Number(sumRow.passed30d ?? 0);
+    const passed7 = Number(sumRow.passed7d ?? 0);
+
+    const { rows: stateRows } = await db.query(
+      `SELECT
+         COUNT(*)::int AS "totalCards",
+         COUNT(CASE WHEN c.next_review IS NULL OR c.next_review <= CURRENT_TIMESTAMP THEN 1 END)::int AS "dueNow",
+         COUNT(CASE WHEN c.state = 'new' THEN 1 END)::int AS "newCount",
+         COUNT(CASE WHEN c.state = 'learning' THEN 1 END)::int AS "learningCount",
+         COUNT(CASE WHEN c.state = 'review' THEN 1 END)::int AS "reviewCount",
+         COUNT(CASE WHEN c.state = 'relearning' THEN 1 END)::int AS "relearningCount"
+       FROM cards c
+       INNER JOIN decks d ON c.deck_id = d.id
+      WHERE d.user_id = $1`,
+      [userId],
+    );
+    const stateRow = stateRows[0] ?? {};
+
+    const { rows: dailyRows } = await db.query(
+      `SELECT TO_CHAR(reviewed_at, 'YYYY-MM-DD') AS date,
+              COUNT(*)::int AS count,
+              COUNT(CASE WHEN rating != 'again' THEN 1 END)::int AS passed
+         FROM review_logs
+        WHERE user_id = $1
+          AND reviewed_at >= CURRENT_DATE - INTERVAL '29 days'
+        GROUP BY 1
+        ORDER BY 1 ASC`,
+      [userId],
+    );
+
+    const { rows: forecastRows } = await db.query(
+      `SELECT CASE
+                WHEN c.next_review IS NULL OR c.next_review::date <= CURRENT_DATE
+                  THEN TO_CHAR(CURRENT_DATE, 'YYYY-MM-DD')
+                ELSE TO_CHAR(c.next_review::date, 'YYYY-MM-DD')
+              END AS date,
+              COUNT(*)::int AS count
+         FROM cards c
+         INNER JOIN decks d ON c.deck_id = d.id
+        WHERE d.user_id = $1
+          AND (c.next_review IS NULL OR c.next_review::date <= CURRENT_DATE + INTERVAL '13 days')
+        GROUP BY 1
+        ORDER BY 1 ASC`,
+      [userId],
+    );
+
+    const { rows: heatmapRows } = await db.query(
+      `SELECT TO_CHAR(reviewed_at, 'YYYY-MM-DD') AS date,
+              COUNT(*)::int AS count
+         FROM review_logs
+        WHERE user_id = $1
+          AND reviewed_at >= CURRENT_DATE - INTERVAL '364 days'
+        GROUP BY 1
+        ORDER BY 1 ASC`,
+      [userId],
+    );
+
+    const { rows: weakestDecks } = await db.query(
+      `SELECT d.id,
+              d.name,
+              d.topic,
+              d.deck_type AS "deckType",
+              COUNT(c.id)::int AS "totalCards",
+              COUNT(CASE WHEN c.next_review IS NULL OR c.next_review <= CURRENT_TIMESTAMP THEN 1 END)::int AS "dueCount",
+              COALESCE(SUM(c.lapses), 0)::int AS lapses,
+              ROUND(AVG(c.ease_factor)::numeric, 2)::float AS "avgEase"
+         FROM decks d
+         INNER JOIN cards c ON c.deck_id = d.id
+        WHERE d.user_id = $1
+        GROUP BY d.id
+        ORDER BY "dueCount" DESC, lapses DESC, "avgEase" ASC
+        LIMIT 6`,
+      [userId],
+    );
+
+    const dailyGoal = Number(user?.daily_goal ?? 20);
+    const studiedToday = Number(sumRow.studiedToday ?? 0);
+
+    return {
+      summary: {
+        streak: Number(user?.streak ?? 0),
+        dailyGoal,
+        studiedToday,
+        goalProgress:
+          dailyGoal > 0
+            ? Math.min(100, Math.round((studiedToday / dailyGoal) * 100))
+            : 0,
+        streakFreezes: Number(user?.streak_freezes ?? 0),
+        lastFreezeUsedAt: user?.last_freeze_used_at
+          ? String(user.last_freeze_used_at).slice(0, 10)
+          : null,
+        totalCards: Number(stateRow.totalCards ?? 0),
+        dueNow: Number(stateRow.dueNow ?? 0),
+        totalReviews7d: total7,
+        totalReviews30d: total30,
+        retention7d: total7 > 0 ? Math.round((passed7 / total7) * 1000) / 10 : null,
+        retention30d:
+          total30 > 0 ? Math.round((passed30 / total30) * 1000) / 10 : null,
+        avgResponseTimeMs:
+          sumRow.avgResponseTimeMs != null
+            ? Number(sumRow.avgResponseTimeMs)
+            : null,
+      },
+      dailyReviews: buildDailySeries(dailyRows, 30),
+      dueForecast: buildForecastSeries(forecastRows, 14),
+      cardStates: {
+        new: Number(stateRow.newCount ?? 0),
+        learning: Number(stateRow.learningCount ?? 0),
+        review: Number(stateRow.reviewCount ?? 0),
+        relearning: Number(stateRow.relearningCount ?? 0),
+      },
+      heatmap: buildDailySeries(heatmapRows, 365).map(({ date, count }) => ({
+        date,
+        count,
+      })),
+      weakestDecks: weakestDecks.map((d: any) => ({
+        id: d.id,
+        name: d.name,
+        topic: d.topic ?? "",
+        deckType: d.deckType ?? "knowledge",
+        totalCards: Number(d.totalCards ?? 0),
+        dueCount: Number(d.dueCount ?? 0),
+        lapses: Number(d.lapses ?? 0),
+        avgEase: Number(d.avgEase ?? 2.5),
+      })),
+    };
+  } catch (error) {
+    return logAndRethrow("getAnalyticsOverview", error);
   }
 };

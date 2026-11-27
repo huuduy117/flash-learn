@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import { toast } from 'sonner'
-import { Loader2, Upload, Camera, CheckCircle2, ShieldAlert, LogOut } from 'lucide-react'
+import { Loader2, Upload, Camera, CheckCircle2, ShieldAlert, LogOut, Download } from 'lucide-react'
 
 import { AppSidebar } from '@/components/app-sidebar'
 import { EmailVerificationBanner } from '@/components/email-verification-banner'
@@ -30,9 +30,11 @@ import {
 } from '@/components/ui/alert-dialog'
 import { useAuth } from '@/context/auth-context'
 import authService from '@/services/auth.service'
+import { userService } from '@/services/user.service'
 import {
   useUserProfile,
   useUpdateProfile,
+  useUpdatePreferences,
   useUploadAvatar,
   useDeleteAccount,
 } from '@/hooks/use-user'
@@ -51,7 +53,11 @@ export default function SettingsPage() {
 
   // Local preference state
   const [notifications, setNotifications] = useState(true)
-  const [dailyReminder, setDailyReminder] = useState(true)
+  const [dailyGoal, setDailyGoal] = useState(20)
+  const [emailRemindersEnabled, setEmailRemindersEnabled] = useState(false)
+  const [reminderHour, setReminderHour] = useState(19)
+  const [timezone, setTimezone] = useState('UTC')
+  const [isExporting, setIsExporting] = useState(false)
 
   // Security form state
   const [currentPassword, setCurrentPassword] = useState('')
@@ -70,25 +76,16 @@ export default function SettingsPage() {
         if (typeof parsed.notifications === 'boolean') {
           setNotifications(parsed.notifications)
         }
-        if (typeof parsed.dailyReminder === 'boolean') {
-          setDailyReminder(parsed.dailyReminder)
-        }
       }
     } catch {
       // Ignore malformed localStorage preferences
     }
   }, [])
 
-  const updatePreference = (key: 'notifications' | 'dailyReminder', value: boolean) => {
-    const next = {
-      notifications: key === 'notifications' ? value : notifications,
-      dailyReminder: key === 'dailyReminder' ? value : dailyReminder,
-    }
-    if (key === 'notifications') setNotifications(value)
-    else setDailyReminder(value)
-
+  const updatePreference = (key: 'notifications', value: boolean) => {
+    setNotifications(value)
     try {
-      localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(next))
+      localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify({ notifications: value }))
     } catch {
       // Ignore storage write failure
     }
@@ -105,12 +102,17 @@ export default function SettingsPage() {
   useEffect(() => {
     if (profile) {
       setName(profile.name || '')
+      setDailyGoal(profile.dailyGoal ?? 20)
+      setEmailRemindersEnabled(Boolean(profile.emailRemindersEnabled))
+      setReminderHour(profile.reminderHour ?? 19)
+      setTimezone(profile.timezone || 'UTC')
     } else if (user) {
       setName(user.name || '')
     }
   }, [profile, user])
 
   const updateProfileMutation = useUpdateProfile()
+  const updatePreferencesMutation = useUpdatePreferences()
   const uploadAvatarMutation = useUploadAvatar()
   const deleteAccountMutation = useDeleteAccount()
 
@@ -239,6 +241,32 @@ export default function SettingsPage() {
       router.replace('/login')
     } catch (err: any) {
       toast.error(err.message || 'Failed to delete account')
+    }
+  }
+
+  const handleSaveStudyPreferences = async () => {
+    try {
+      await updatePreferencesMutation.mutateAsync({
+        dailyGoal,
+        emailRemindersEnabled,
+        reminderHour,
+        timezone: timezone.trim() || 'UTC',
+      })
+      toast.success('Study goal & reminder preferences saved')
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to save preferences')
+    }
+  }
+
+  const handleExportAccount = async () => {
+    setIsExporting(true)
+    try {
+      await userService.downloadAccountExport()
+      toast.success('Account export downloaded')
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to export data')
+    } finally {
+      setIsExporting(false)
     }
   }
 
@@ -533,20 +561,92 @@ export default function SettingsPage() {
               </CardContent>
             </Card>
 
-            {/* Notifications Section */}
+            {/* Study Goal & Email Reminders Section */}
             <Card className="border-border shadow-none">
               <CardHeader>
-                <CardTitle className="text-lg font-medium">Notifications</CardTitle>
-                <CardDescription>Configure how you receive reminders</CardDescription>
+                <CardTitle className="text-lg font-medium">Study Goal &amp; Reminders</CardTitle>
+                <CardDescription>
+                  Set your daily card target and automated due-queue reminder schedule
+                </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="space-y-5">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field>
+                    <FieldLabel htmlFor="daily-goal">Daily review goal (cards)</FieldLabel>
+                    <Input
+                      id="daily-goal"
+                      type="number"
+                      min={1}
+                      max={500}
+                      value={dailyGoal}
+                      onChange={(e) => setDailyGoal(Math.max(1, Math.min(500, Number(e.target.value) || 20)))}
+                    />
+                  </Field>
+
+                  <Field>
+                    <FieldLabel htmlFor="reminder-hour">Preferred reminder hour</FieldLabel>
+                    <select
+                      id="reminder-hour"
+                      value={reminderHour}
+                      onChange={(e) => setReminderHour(Number(e.target.value))}
+                      className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                    >
+                      {Array.from({ length: 24 }, (_, h) => (
+                        <option key={h} value={h}>
+                          {String(h).padStart(2, '0')}:00
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                </div>
+
+                <Field>
+                  <div className="flex items-center justify-between">
+                    <FieldLabel htmlFor="timezone">Timezone (IANA)</FieldLabel>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const detected = Intl.DateTimeFormat().resolvedOptions().timeZone
+                        if (detected) setTimezone(detected)
+                      }}
+                      className="text-xs font-medium text-primary hover:underline"
+                    >
+                      Use browser timezone
+                    </button>
+                  </div>
+                  <Input
+                    id="timezone"
+                    value={timezone}
+                    onChange={(e) => setTimezone(e.target.value)}
+                    placeholder="Asia/Ho_Chi_Minh"
+                  />
+                </Field>
+
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label htmlFor="email-reminders-enabled" className="font-medium">
+                      Daily email study reminders
+                    </Label>
+                    <p className="text-sm text-muted-foreground">
+                      Receive an email digest when cards are due or your streak is at risk
+                    </p>
+                  </div>
+                  <Switch
+                    id="email-reminders-enabled"
+                    checked={emailRemindersEnabled}
+                    onCheckedChange={setEmailRemindersEnabled}
+                  />
+                </div>
+
+                <Separator />
+
                 <div className="flex items-center justify-between">
                   <div>
                     <Label htmlFor="notifications" className="font-medium">
-                      Study notifications
+                      In-app notifications
                     </Label>
                     <p className="text-sm text-muted-foreground">
-                      Receive updates about your review queue
+                      Show feedback toasts during reviews
                     </p>
                   </div>
                   <Switch
@@ -556,22 +656,26 @@ export default function SettingsPage() {
                   />
                 </div>
 
-                <Separator />
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <Button
+                    type="button"
+                    onClick={handleSaveStudyPreferences}
+                    disabled={updatePreferencesMutation.isPending || profileLoading}
+                    className="h-9 rounded-lg text-sm font-medium"
+                  >
+                    {updatePreferencesMutation.isPending ? 'Saving…' : 'Save study preferences'}
+                  </Button>
 
-                <div className="flex items-center justify-between">
-                  <div>
-                    <Label htmlFor="reminder" className="font-medium">
-                      Daily study reminder
-                    </Label>
-                    <p className="text-sm text-muted-foreground">
-                      Keep a daily reminder enabled for due cards
-                    </p>
-                  </div>
-                  <Switch
-                    id="reminder"
-                    checked={dailyReminder}
-                    onCheckedChange={(checked) => updatePreference('dailyReminder', checked)}
-                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleExportAccount}
+                    disabled={isExporting}
+                    className="h-9 rounded-lg text-sm"
+                  >
+                    <Download className="mr-2 h-4 w-4" strokeWidth={1.5} />
+                    {isExporting ? 'Exporting…' : 'Export all data (JSON)'}
+                  </Button>
                 </div>
               </CardContent>
             </Card>

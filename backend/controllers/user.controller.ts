@@ -2,15 +2,29 @@ import { Response } from "express";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { AuthRequest } from "../middleware/auth";
 import {
+  createCardsBulk,
+  createDeck,
+  getFullUserExport,
   getUserById,
+  markOnboardingCompleted,
   updateUserProfile,
+  updateUserPreferences,
   updateUserAvatar,
   deleteUserById,
 } from "../db/queries";
 import { clearAuthCookies } from "../auth/cookies";
 import { toPublicUser } from "../auth/public-user";
 import { logger } from "../logger";
-import type { UpdateProfileInput } from "../shared/schemas";
+import { isValidTimezone } from "../services/reminder.service";
+import { getStarterDeckTemplate } from "../services/starter-decks";
+import { callOpenRouterJson } from "../services/ai/openrouter.client";
+import { buildTopicCardsPrompt, parseCardsArray } from "../services/ai/prompts";
+import { normalizeCardMetadata } from "../services/content.service";
+import type {
+  OnboardingCompleteInput,
+  UpdatePreferencesInput,
+  UpdateProfileInput,
+} from "../shared/schemas";
 
 // ─── Supabase Storage client (server-side, service role) ─────────────────────
 // Lazy singleton: creating at module scope would crash the whole server on
@@ -194,5 +208,196 @@ export const deleteMe = async (req: AuthRequest, res: Response) => {
     return res
       .status(500)
       .json({ message: "Failed to delete account", code: "DELETE_ACCOUNT_FAILED" });
+  }
+};
+
+// PUT /api/users/preferences
+export const updatePreferences = async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.userId;
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorized", code: "NO_TOKEN" });
+    }
+
+    const prefs = req.body as UpdatePreferencesInput;
+    if (prefs.timezone && !isValidTimezone(prefs.timezone)) {
+      return res.status(400).json({
+        message: "Invalid IANA timezone identifier",
+        code: "INVALID_TIMEZONE",
+      });
+    }
+
+    const updated = await updateUserPreferences(userId, prefs);
+    if (!updated) {
+      return res
+        .status(404)
+        .json({ message: "User not found", code: "USER_NOT_FOUND" });
+    }
+
+    return res.json({
+      message: "Preferences updated",
+      user: toPublicUser(updated),
+    });
+  } catch (error) {
+    logger.error({ err: error, userId: req.userId }, "update_preferences_failed");
+    return res.status(500).json({
+      message: "Failed to update preferences",
+      code: "UPDATE_PREFERENCES_FAILED",
+    });
+  }
+};
+
+// POST /api/users/onboarding
+export const completeOnboarding = async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.userId;
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorized", code: "NO_TOKEN" });
+    }
+
+    const body = req.body as OnboardingCompleteInput;
+    const updatedUser = await markOnboardingCompleted(userId, body.dailyGoal);
+    if (!updatedUser) {
+      return res
+        .status(404)
+        .json({ message: "User not found", code: "USER_NOT_FOUND" });
+    }
+
+    if (body.skipped) {
+      return res.json({
+        message: "Onboarding completed",
+        user: toPublicUser(updatedUser),
+        deckId: null,
+      });
+    }
+
+    const template = getStarterDeckTemplate({
+      track: body.track,
+      topic: body.topic,
+      sourceLang: body.sourceLang,
+      targetLang: body.targetLang,
+      level: body.level,
+    });
+
+    let starterCards = template.cards;
+    let source = "template";
+
+    if (body.useAi && process.env.OPENROUTER_API_KEY && body.topic?.trim()) {
+      try {
+        const prompt = buildTopicCardsPrompt(body.topic.trim(), 10, {
+          deckType: template.deckType,
+          sourceLang: template.sourceLang,
+          targetLang: template.targetLang,
+          level: template.level,
+        });
+
+        const aiResult = await callOpenRouterJson({
+          prompt,
+          maxTokens: 2500,
+          requestId: (req as any).id,
+          parse: parseCardsArray,
+        });
+
+        if (aiResult.data.length > 0) {
+          const defaultCardType =
+            template.deckType === "language" ? "vocabulary" : "concept";
+          starterCards = aiResult.data.map((c) => ({
+            front: c.question,
+            back: c.answer,
+            cardType: defaultCardType,
+            difficulty: "medium",
+            hint: c.hint ?? undefined,
+            explanation: c.explanation ?? undefined,
+            metadata: normalizeCardMetadata({
+              ...(c.phonetic ? { phonetic: c.phonetic } : {}),
+              ...(c.partOfSpeech ? { partOfSpeech: c.partOfSpeech } : {}),
+              ...(c.exampleSentence
+                ? {
+                    examples: [
+                      c.exampleTranslation
+                        ? {
+                            sentence: c.exampleSentence,
+                            translation: c.exampleTranslation,
+                          }
+                        : { sentence: c.exampleSentence },
+                    ],
+                  }
+                : {}),
+            }),
+          }));
+          source = "ai";
+        }
+      } catch (aiErr) {
+        logger.warn(
+          { err: aiErr, userId },
+          "onboarding_ai_fallback_to_starter_template",
+        );
+      }
+    }
+
+    const createdDeck = await createDeck(
+      userId,
+      template.name,
+      template.topic,
+      template.description,
+      undefined,
+      {
+        deckType: template.deckType,
+        sourceLang: template.sourceLang,
+        targetLang: template.targetLang,
+        level: template.level,
+        tags: template.tags,
+      },
+    );
+
+    const createdCards = await createCardsBulk(createdDeck.insertId, starterCards);
+
+    logger.info(
+      {
+        userId,
+        deckId: createdDeck.insertId,
+        cardCount: createdCards.length,
+        source,
+      },
+      "onboarding_completed",
+    );
+
+    return res.status(201).json({
+      message: "Starter deck created",
+      user: toPublicUser(updatedUser),
+      deckId: createdDeck.insertId,
+      cardCount: createdCards.length,
+      source,
+    });
+  } catch (error) {
+    logger.error({ err: error, userId: req.userId }, "onboarding_failed");
+    return res.status(500).json({
+      message: "Failed to complete onboarding",
+      code: "ONBOARDING_FAILED",
+    });
+  }
+};
+
+// GET /api/users/me/export
+export const exportMe = async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.userId;
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorized", code: "NO_TOKEN" });
+    }
+
+    const payload = await getFullUserExport(userId);
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader(
+      "Content-Disposition",
+      'attachment; filename="flashlearn-export.json"',
+    );
+    return res.send(JSON.stringify(payload, null, 2));
+  } catch (error) {
+    logger.error({ err: error, userId: req.userId }, "export_me_failed");
+    return res.status(500).json({
+      message: "Failed to export account data",
+      code: "EXPORT_FAILED",
+    });
   }
 };

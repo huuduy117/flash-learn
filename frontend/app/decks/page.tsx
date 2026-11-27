@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Plus, Search } from "lucide-react";
 import { AppSidebar } from "@/components/app-sidebar";
 import { DeckCard } from "@/components/deck-card";
+import { ImportDeckDialog } from "@/components/import-deck-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/auth-context";
@@ -76,12 +77,15 @@ export default function DecksPage() {
                 Manage your flashcard collections
               </p>
             </div>
-            <Button asChild className="rounded-xl">
-              <Link href="/decks/new">
-                <Plus className="mr-2 h-4 w-4" />
-                New Deck
-              </Link>
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <ImportDeckDialog />
+              <Button asChild className="h-9 rounded-lg">
+                <Link href="/decks/new">
+                  <Plus className="mr-1.5 h-4 w-4" strokeWidth={1.5} />
+                  New deck
+                </Link>
+              </Button>
+            </div>
           </div>
 
           {/* Search & Track Filter */}

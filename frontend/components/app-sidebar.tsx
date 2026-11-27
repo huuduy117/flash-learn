@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
+  BarChart3,
   Compass,
   GraduationCap,
   LayoutDashboard,
@@ -20,6 +21,7 @@ const workspaceNav = [
   { href: "/", icon: LayoutDashboard, label: "Library" },
   { href: "/decks", icon: Library, label: "Decks" },
   { href: "/study", icon: GraduationCap, label: "Study" },
+  { href: "/analytics", icon: BarChart3, label: "Analytics" },
   { href: "/paths", icon: Compass, label: "Learning paths" },
 ];
 

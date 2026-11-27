@@ -206,6 +206,13 @@ describe("toPublicUser & production email guard", () => {
       emailVerified: true,
       role: "admin",
       hasPassword: false,
+      onboardingCompleted: false,
+      dailyGoal: 20,
+      streakFreezes: 1,
+      lastFreezeUsedAt: null,
+      emailRemindersEnabled: false,
+      reminderHour: 19,
+      timezone: "UTC",
     });
   });
 

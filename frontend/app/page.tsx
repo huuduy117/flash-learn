@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Plus, Play } from "lucide-react";
+import { Plus, Play, Snowflake } from "lucide-react";
 import { AppSidebar } from "@/components/app-sidebar";
 import { Header } from "@/components/header";
 import { DeckCard } from "@/components/deck-card";
@@ -117,7 +117,12 @@ function DashboardContent() {
 
   const totalDue = stats?.totalDueCards ?? 0;
   const studiedToday = stats?.studiedToday ?? 0;
+  const dailyGoal = stats?.dailyGoal ?? profile?.dailyGoal ?? 20;
+  const goalProgress =
+    stats?.goalProgress ??
+    (dailyGoal > 0 ? Math.min(100, Math.round((studiedToday / dailyGoal) * 100)) : 0);
   const streak = stats?.streak ?? 0;
+  const streakFreezes = stats?.streakFreezes ?? profile?.streakFreezes ?? 1;
   const totalCards = stats?.totalCards ?? 0;
 
   return (
@@ -135,6 +140,21 @@ function DashboardContent() {
             {/* Main column */}
             <div className="min-w-0 flex-1 space-y-8">
               <EmailVerificationBanner />
+              {decks.length === 0 && profile?.onboardingCompleted === false && (
+                <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-foreground">
+                      Get started in 60 seconds
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      Pick your track, set a daily goal, and launch a 10-card starter deck.
+                    </p>
+                  </div>
+                  <Button asChild className="h-9 shrink-0 rounded-lg px-4 text-sm font-medium">
+                    <Link href="/onboarding">Start quick setup</Link>
+                  </Button>
+                </div>
+              )}
               {/* Contextual Header */}
               <div className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
                 <div>
@@ -193,10 +213,16 @@ function DashboardContent() {
                   <p className="text-xs text-muted-foreground">Reviewed today</p>
                   <p className="mt-2 text-3xl font-medium leading-none tabular-nums text-foreground">
                     {studiedToday}
+                    <span className="text-lg font-normal text-muted-foreground">
+                      /{dailyGoal}
+                    </span>
                   </p>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {totalCards} total cards in library
-                  </p>
+                  <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full bg-primary transition-[width] duration-300"
+                      style={{ width: `${goalProgress}%` }}
+                    />
+                  </div>
                 </div>
 
                 <div className="rounded-xl border border-border bg-card p-5">
@@ -204,10 +230,9 @@ function DashboardContent() {
                   <p className="mt-2 text-3xl font-medium leading-none tabular-nums text-foreground">
                     {streak}d
                   </p>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {streak === 1
-                      ? "1 consecutive study day"
-                      : `${streak} consecutive study days`}
+                  <p className="mt-2 flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
+                    <Snowflake className="h-3.5 w-3.5 text-primary" strokeWidth={1.5} />
+                    {streakFreezes} streak freeze{streakFreezes === 1 ? "" : "s"}
                   </p>
                 </div>
               </div>

@@ -1,9 +1,21 @@
 import apiClient from "@/lib/api-client";
 import { getErrorMessage } from "@/lib/error-handler";
 import { User } from "@/context/auth-context";
+import type {
+  OnboardingCompleteInput,
+  UpdatePreferencesInput,
+} from "@/lib/shared/schemas";
 
 export interface UpdateProfileRequest {
   name: string;
+}
+
+export interface CompleteOnboardingResponse {
+  message: string;
+  user: User;
+  deckId: number | null;
+  cardCount?: number;
+  source?: string;
 }
 
 export const userService = {
@@ -27,6 +39,59 @@ export const userService = {
         name: data.name.trim(),
       });
       return response.data.user;
+    } catch (error) {
+      throw new Error(getErrorMessage(error));
+    }
+  },
+
+  /** PUT /api/users/preferences — update daily goal & reminder settings */
+  async updatePreferences(data: UpdatePreferencesInput): Promise<User> {
+    try {
+      const response = await apiClient.put<{ user: User }>(
+        "/api/users/preferences",
+        data,
+      );
+      return response.data.user;
+    } catch (error) {
+      throw new Error(getErrorMessage(error));
+    }
+  },
+
+  /** POST /api/users/onboarding — save goal & optionally create starter deck */
+  async completeOnboarding(
+    data: OnboardingCompleteInput,
+  ): Promise<CompleteOnboardingResponse> {
+    try {
+      const response = await apiClient.post<CompleteOnboardingResponse>(
+        "/api/users/onboarding",
+        data,
+      );
+      return response.data;
+    } catch (error) {
+      throw new Error(getErrorMessage(error));
+    }
+  },
+
+  /** Returns full account export URL (downloads with httpOnly session cookie). */
+  getAccountExportUrl(): string {
+    const base = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
+    return `${base}/api/users/me/export`;
+  },
+
+  /** Downloads full account JSON export with automatic session refresh if needed. */
+  async downloadAccountExport(): Promise<void> {
+    try {
+      const response = await apiClient.get<Blob>("/api/users/me/export", {
+        responseType: "blob",
+      });
+      const blobUrl = URL.createObjectURL(response.data);
+      const link = document.createElement("a");
+      link.href = blobUrl;
+      link.download = "flashlearn-export.json";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(blobUrl);
     } catch (error) {
       throw new Error(getErrorMessage(error));
     }

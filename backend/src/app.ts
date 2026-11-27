@@ -15,6 +15,8 @@ import cardRoutes from "../routes/card.routes";
 import aiRoutes from "../routes/ai.routes";
 import sessionRoutes from "../routes/session.routes";
 import userRoutes from "../routes/user.routes";
+import analyticsRoutes from "../routes/analytics.routes";
+import cronRoutes from "../routes/cron.routes";
 import { config, assertAuthConfig } from "../config";
 import { logger } from "../logger";
 import { db } from "../db/index";
@@ -97,6 +99,10 @@ export const createApp = () => {
 
   app.use(express.json({ limit: "1mb" }));
   app.use(cookieParser());
+
+  // External cron schedulers call without browser Origin headers.
+  app.use("/api/cron", cronRoutes);
+
   app.use(originGuard);
   app.use(globalLimiter);
 
@@ -107,6 +113,7 @@ export const createApp = () => {
   app.use("/api/cards", cardRoutes);
   app.use("/api/ai", aiRoutes);
   app.use("/api/sessions", sessionRoutes);
+  app.use("/api/analytics", analyticsRoutes);
 
   app.get("/", (_req, res) => {
     res.json({ message: "Flashcard API is running" });
