@@ -26,6 +26,29 @@ export const signinLimiter = rateLimit({
   message: jsonMessage("Too many sign-in attempts. Try again in 15 minutes."),
 });
 
+export const forgotPasswordLimiter = rateLimit({
+  ...common,
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  message: jsonMessage(
+    "Too many password reset requests. Try again in 15 minutes.",
+  ),
+});
+
+export const verifyResendLimiter = rateLimit({
+  ...common,
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  keyGenerator: (req: Request) => {
+    const userId = (req as AuthRequest).userId;
+    if (userId) return `user:${userId}:verify`;
+    return `ip:${ipKeyGenerator(req.ip ?? "unknown")}:verify`;
+  },
+  message: jsonMessage(
+    "Too many verification email requests. Try again in 15 minutes.",
+  ),
+});
+
 /** Refreshes are cheap but frequent (every ~15 min per tab). */
 export const refreshLimiter = rateLimit({
   ...common,

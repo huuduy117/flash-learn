@@ -25,6 +25,9 @@ const AUTH_ENDPOINTS_WITHOUT_RETRY = [
   "/api/auth/signin",
   "/api/auth/signup",
   "/api/auth/logout",
+  "/api/auth/forgot-password",
+  "/api/auth/reset-password",
+  "/api/auth/verify-email",
 ];
 
 export const apiClient: AxiosInstance = axios.create({

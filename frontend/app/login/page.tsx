@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Flame, Eye, EyeOff } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Eye, EyeOff } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,10 +18,28 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
+import { BrandMark } from "@/components/brand-mark";
+import { GoogleOAuthButton } from "@/components/oauth-google-button";
 import { DemoAccountCard } from "@/components/demo-account-card";
 
-export default function LoginPage() {
+const sanitizeNext = (raw: string | null): string => {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return "/";
+  return raw;
+};
+
+const OAUTH_ERRORS: Record<string, string> = {
+  oauth_failed: "Google sign-in could not be completed. Please try again.",
+  oauth_not_configured: "Google sign-in is not configured on this server.",
+  oauth_unverified_email:
+    "Your Google account email is not verified. Please use email and password.",
+};
+
+function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const nextPath = sanitizeNext(searchParams.get("next"));
+  const oauthError = searchParams.get("error");
+
   const { login, isAuthenticated, isInitializing } = useAuth();
   const { toast } = useToast();
   const [email, setEmail] = useState("");
@@ -36,10 +54,20 @@ export default function LoginPage() {
   };
 
   useEffect(() => {
-    if (!isInitializing && isAuthenticated) {
-      router.replace("/");
+    if (oauthError && OAUTH_ERRORS[oauthError]) {
+      toast({
+        title: "Sign in failed",
+        description: OAUTH_ERRORS[oauthError],
+        variant: "destructive",
+      });
     }
-  }, [isAuthenticated, isInitializing, router]);
+  }, [oauthError, toast]);
+
+  useEffect(() => {
+    if (!isInitializing && isAuthenticated) {
+      router.replace(nextPath);
+    }
+  }, [isAuthenticated, isInitializing, router, nextPath]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,11 +76,10 @@ export default function LoginPage() {
     setIsLoading(true);
     try {
       await login(email, password);
-      // Redirect is handled by the useEffect that watches isAuthenticated
     } catch (error: any) {
       toast({
-        title: "Error",
-        description: error.response?.data?.message || "Failed to sign in",
+        title: "Sign in failed",
+        description: error.response?.data?.message || "Invalid email or password",
         variant: "destructive",
       });
     } finally {
@@ -61,28 +88,25 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
+    <div className="min-h-screen flex items-center justify-center bg-[var(--paper-bg)] p-4">
       <div className="w-full max-w-md">
-        {/* Logo */}
-        <div className="flex justify-center mb-8">
-          <Link href="/" className="flex items-center gap-2">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary">
-              <Flame className="h-7 w-7 text-primary-foreground" />
-            </div>
-            <span className="text-2xl font-bold text-foreground">
-              FlashLearn
-            </span>
+        <div className="mb-8 flex justify-center">
+          <Link href="/" className="inline-flex items-center gap-2.5 text-foreground">
+            <BrandMark className="h-7 w-7" />
+            <span className="text-lg font-medium tracking-tight">FlashLearn</span>
           </Link>
         </div>
 
-        <Card>
+        <Card className="border-border bg-card shadow-none">
           <CardHeader className="text-center">
-            <CardTitle className="text-2xl">Welcome back</CardTitle>
+            <CardTitle className="text-2xl font-medium">Sign in</CardTitle>
             <CardDescription>
-              Sign in to your account to continue learning
+              Continue your spaced-repetition queue
             </CardDescription>
           </CardHeader>
           <CardContent>
+            <GoogleOAuthButton nextPath={nextPath} disabled={isLoading} />
+
             <form onSubmit={handleSubmit}>
               <FieldGroup>
                 <Field>
@@ -117,9 +141,9 @@ export default function LoginPage() {
                       onClick={() => setShowPassword(!showPassword)}
                     >
                       {showPassword ? (
-                        <EyeOff className="h-4 w-4 text-muted-foreground" />
+                        <EyeOff className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
                       ) : (
-                        <Eye className="h-4 w-4 text-muted-foreground" />
+                        <Eye className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
                       )}
                       <span className="sr-only">
                         {showPassword ? "Hide password" : "Show password"}
@@ -138,7 +162,7 @@ export default function LoginPage() {
                       }
                     />
                     <Label htmlFor="remember" className="text-sm font-normal">
-                      Remember me
+                      Keep me signed in
                     </Label>
                   </div>
                   <Link
@@ -152,10 +176,10 @@ export default function LoginPage() {
 
               <Button
                 type="submit"
-                className="w-full mt-6 rounded-xl"
+                className="mt-6 h-10 w-full rounded-lg"
                 disabled={!email.trim() || !password.trim() || isLoading}
               >
-                {isLoading ? "Signing in..." : "Sign in"}
+                {isLoading ? "Signing in…" : "Sign in"}
               </Button>
             </form>
 
@@ -165,7 +189,7 @@ export default function LoginPage() {
               </span>
               <Link
                 href="/register"
-                className="text-primary hover:underline font-medium"
+                className="font-medium text-primary hover:underline"
               >
                 Sign up
               </Link>
@@ -175,5 +199,19 @@ export default function LoginPage() {
       </div>
       <DemoAccountCard onFill={handleAutoFill} />
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-[var(--paper-bg)] text-sm text-muted-foreground">
+          Loading…
+        </div>
+      }
+    >
+      <LoginForm />
+    </Suspense>
   );
 }

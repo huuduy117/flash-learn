@@ -5,6 +5,7 @@ dotenv.config();
 import express, { NextFunction, Request, Response } from "express";
 import cookieParser from "cookie-parser";
 import cors from "cors";
+import helmet from "helmet";
 import { randomUUID } from "node:crypto";
 import { pinoHttp } from "pino-http";
 
@@ -16,6 +17,8 @@ import sessionRoutes from "../routes/session.routes";
 import userRoutes from "../routes/user.routes";
 import { config, assertAuthConfig } from "../config";
 import { logger } from "../logger";
+import { db } from "../db/index";
+import { captureException } from "../services/monitoring";
 import { globalLimiter } from "../middleware/rateLimit";
 import { originGuard } from "../middleware/originGuard";
 
@@ -28,6 +31,18 @@ export const createApp = () => {
   // `req.ip` need the real client IP.
   app.set("trust proxy", 1);
   app.disable("x-powered-by");
+
+  app.use(
+    helmet({
+      // Cross-origin Vercel frontend fetches API resources cleanly.
+      crossOriginResourcePolicy: { policy: "cross-origin" },
+      // API responses are JSON; CSP belongs on the frontend HTML document.
+      contentSecurityPolicy: false,
+      hsts: config.isProd
+        ? { maxAge: 31_536_000, includeSubDomains: true }
+        : false,
+    }),
+  );
 
   app.use(
     pinoHttp({
@@ -75,10 +90,19 @@ export const createApp = () => {
   app.use("/api/ai", aiRoutes);
   app.use("/api/sessions", sessionRoutes);
 
-  // Health check
-  app.get("/api/health", (req, res) => {
-    res.status(200).json({
-      ok: true,
+  // Health check (liveness + DB readiness)
+  app.get("/api/health", async (req, res) => {
+    let dbUp = false;
+    try {
+      await db.query("SELECT 1");
+      dbUp = true;
+    } catch {
+      dbUp = false;
+    }
+
+    return res.status(dbUp ? 200 : 503).json({
+      ok: dbUp,
+      db: dbUp ? "up" : "down",
       service: "FlashLearn API",
       time: new Date().toISOString(),
       requestId: (req as any).id,
@@ -114,6 +138,14 @@ export const createApp = () => {
       { err, requestId: (req as any).id, path: req.path, method: req.method },
       "unhandled_request_error",
     );
+
+    if (status >= 500) {
+      captureException(err, {
+        requestId: (req as any).id,
+        path: req.path,
+        method: req.method,
+      });
+    }
 
     return res.status(status >= 400 && status < 600 ? status : 500).json({
       message: "Internal server error",

@@ -127,17 +127,24 @@ export default function NewDeckPage() {
                         type="button"
                         onClick={() => handleTrackChange('language')}
                         className={cn(
-                          'flex items-start gap-3 rounded-xl border p-4 text-left transition-colors duration-150 cursor-pointer',
+                          'flex items-start gap-3 rounded-lg border p-4 text-left transition-colors duration-150 cursor-pointer',
                           deckType === 'language'
                             ? 'border-primary bg-primary/5 ring-1 ring-primary'
                             : 'border-border hover:bg-muted/50'
                         )}
                       >
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400">
-                          <Languages className="h-5 w-5" />
+                        <div
+                          className={cn(
+                            'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border',
+                            deckType === 'language'
+                              ? 'bg-primary/10 text-primary'
+                              : 'bg-muted text-muted-foreground'
+                          )}
+                        >
+                          <Languages className="h-4 w-4" strokeWidth={1.5} />
                         </div>
                         <div>
-                          <p className="font-semibold text-sm text-foreground">
+                          <p className="font-medium text-sm text-foreground">
                             Language Learning
                           </p>
                           <p className="text-xs text-muted-foreground mt-0.5">
@@ -150,17 +157,24 @@ export default function NewDeckPage() {
                         type="button"
                         onClick={() => handleTrackChange('knowledge')}
                         className={cn(
-                          'flex items-start gap-3 rounded-xl border p-4 text-left transition-colors duration-150 cursor-pointer',
+                          'flex items-start gap-3 rounded-lg border p-4 text-left transition-colors duration-150 cursor-pointer',
                           deckType === 'knowledge'
                             ? 'border-primary bg-primary/5 ring-1 ring-primary'
                             : 'border-border hover:bg-muted/50'
                         )}
                       >
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400">
-                          <Brain className="h-5 w-5" />
+                        <div
+                          className={cn(
+                            'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border',
+                            deckType === 'knowledge'
+                              ? 'bg-primary/10 text-primary'
+                              : 'bg-muted text-muted-foreground'
+                          )}
+                        >
+                          <Brain className="h-4 w-4" strokeWidth={1.5} />
                         </div>
                         <div>
-                          <p className="font-semibold text-sm text-foreground">
+                          <p className="font-medium text-sm text-foreground">
                             New Knowledge
                           </p>
                           <p className="text-xs text-muted-foreground mt-0.5">
@@ -298,7 +312,7 @@ export default function NewDeckPage() {
                   <Button
                     type="button"
                     variant="outline"
-                    className="flex-1 rounded-xl"
+                    className="flex-1 h-10 rounded-lg"
                     onClick={() => router.push('/')}
                     disabled={isLoading}
                   >
@@ -306,10 +320,10 @@ export default function NewDeckPage() {
                   </Button>
                   <Button
                     type="submit"
-                    className="flex-1 rounded-xl"
+                    className="flex-1 h-10 rounded-lg"
                     disabled={!name.trim() || !topic.trim() || isLoading}
                   >
-                    {isLoading ? 'Creating...' : 'Create Deck'}
+                    {isLoading ? 'Creating…' : 'Create Deck'}
                   </Button>
                 </div>
               </form>

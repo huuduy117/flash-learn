@@ -1,28 +1,29 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance when working in this repository.
 
 ## 1. Common commands
 
-All commands run from the repo root unless noted.
+All commands run from the repo root unless noted. (Note: Windows PowerShell 5.1 does not support `&&`; chain with `; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE };`.)
 
 | Goal | Command |
 |------|---------|
-| Install both projects | `npm run install:all` (= `npm --prefix backend install && npm --prefix frontend install`) |
+| Install both projects | `npm run install:all` (`npm --prefix backend install && npm --prefix frontend install`) |
 | Start backend (tsx watch, :5000) | `npm run dev:backend` |
 | Start frontend (Next.js, :3001) | `npm run dev:frontend` |
-| Run migrations | `npm run db:migrate` (`-- down` to rollback one step) |
-| Run backend tests | `npm test` (= `npm --prefix backend test`, Vitest) |
-| Run a single test file | `npx --prefix backend vitest run tests/<file>.test.ts` |
-| Run backend tests in watch mode | `npm --prefix backend run test:watch` |
-| Run Playwright e2e | `npm run test:e2e` (from root; starts both servers unless `CI=1`) |
+| Sync & check shared Zod schemas | `npm run sync:shared` / `npm run check:shared` |
+| Run DB migrations | `npm run db:migrate` (`npm --prefix backend run migrate:down` to rollback one step) |
+| Run backend unit tests (no DB) | `npm --prefix backend run test:unit` (5 files / 28 tests via `vitest.unit.config.mts`) |
+| Run backend full integration suite | `npm test` (`npm --prefix backend test`) |
+| Run frontend logic tests | `npx --prefix backend tsx frontend/tests/cloze.test.ts` & `study-engine.test.ts` |
+| Run Playwright E2E | `npm run test:e2e` (from root; starts both servers unless `CI=1`) |
 | Build both | `npm run build` |
 | Lint frontend | `npm --prefix frontend run lint` |
 
 Test details:
-- Backend tests live in `backend/tests/` (`auth.test.ts`, `deck-card.test.ts`, `shared-schemas.test.ts`). They run against a real Postgres DB from `TEST_DATABASE_URL`; a global setup recreates the schema each run. `fileParallelism: false` (shared DB). Never point `TEST_DATABASE_URL` at production — each run wipes the schema.
-- E2E lives in `frontend/e2e/auth-deck-study.spec.ts` (signup → deck → card → study → "Session Complete!"). Install Chromium once with `cd frontend && npm run test:e2e:install`.
-- `TEST_DEBUG=1 npm test` enables backend debug logging.
+- Integration tests in `backend/tests/` (`auth.test.ts`, `deck-card.test.ts`, `shared-schemas.test.ts`) run against a real Postgres DB from `TEST_DATABASE_URL`; global setup recreates the schema each run (`fileParallelism: false`). Never point `TEST_DATABASE_URL` at production.
+- DB-free unit tests live in `backend/vitest.unit.config.mts`: `shared-schemas.test.ts`, `srs.service.test.ts`, `content.service.test.ts`, `ai-helpers.test.ts`, and `m1-auth-lifecycle.test.ts`.
+- On Windows sandboxes, if Vitest hits `EPERM` on cache or `tsc` hits `EPERM` on `backend/dist`, use `$env:LOCALAPPDATA = $env:TEMP; npx vitest run --config vitest.unit.config.mts --configLoader native` and `--incremental false` for `frontend` `tsc --noEmit`.
 
 ## 2. Shared schemas (single source of truth)
 
@@ -30,56 +31,40 @@ Test details:
 - `backend/shared/schemas.ts`
 - `frontend/lib/shared/schemas.ts`
 
-via `npm run sync:shared`. `backend/tests/shared-schemas.test.ts` fails if a copy drifts. **Rule:** after editing `shared/schemas.ts`, run `npm run sync:shared` then `npm run check:shared`. Do not edit the copies directly — they are auto-generated and marked "do not edit".
+via `npm run sync:shared`. `backend/tests/shared-schemas.test.ts` fails if a copy drifts. **Constraint:** `backend` uses Zod v4 while `frontend` uses Zod v3, so keep all schemas in `shared/schemas.ts` strictly within the Zod v3+v4 compatible subset. Also note `validateBody` replaces `req.body` with parsed data, stripping unlisted fields.
 
 ## 3. Architecture (big picture)
 
-The app is two independently deployed projects: backend (Express 5, Render, :5000) and frontend (Next.js 16 App Router, Vercel, :3001). They talk over HTTP with cookie-based auth.
+The app is two independently deployed projects: backend (Express 5, Render, `:5000`) and frontend (Next.js 16 App Router, Vercel, `:3001` or `:3000` in dev). They talk over HTTP with httpOnly cookie auth.
 
 **Backend** (`backend/`):
-- `backend/src/app.ts` — `createApp()` builds the Express app (CORS, cookie parsing, `originGuard`, global rate limiter, pino request logging with `x-request-id`, central JSON error handler). Routes mount under `/api/{auth,users,decks,cards,ai,sessions}` plus `/api/health`.
-- `backend/src/index.ts` — `listen` + graceful shutdown; used by `npm start` / `npm run dev` (tsx watch).
-- `backend/config.ts` — env parsing (`config` + `assertAuthConfig`). Boot fails in production if `JWT_SECRET` is missing/< 16 chars; dev only warns.
+- `backend/src/app.ts` — `createApp()` builds the Express app (`helmet`, CORS, cookie parsing, `originGuard`, `globalLimiter`, pino HTTP logging with `x-request-id`, DB readiness probe in `/api/health`, central JSON error handler + `captureException`).
+- `backend/src/index.ts` — `listen`, daily cleanup for stale `refresh_tokens` and `verification_tokens`, and graceful shutdown.
+- `backend/config.ts` — env parsing (`config` + `assertAuthConfig`). Default dev `CORS_ORIGINS` allows both `3001` and `3000`. Production boot fails if `JWT_SECRET` is missing or `< 16` chars.
 - `backend/auth/` — JWT sign/verify, httpOnly cookies (`fl_access`, `fl_refresh`, `fl_session`).
-- `backend/controllers/` — one controller per domain (auth, card, deck, session, ai, user).
-- `backend/db/` — `db` (pg pool), `queries.ts` (all SQL; logs + re-throws raw pg errors, never wraps), `refresh-tokens.ts`.
-- `backend/migrations/` — node-pg-migrate files; schema also in `backend/db/schema.sql`.
+- `backend/middleware/` — `auth`, `rateLimit` (`express-rate-limit`, single source), `originGuard`, `validate`.
+- `backend/services/` — `srs.service.ts`, `content.service.ts`, `email.service.ts` (Resend / dev log / test outbox), `oauth.service.ts` (Google OAuth PKCE), `monitoring.ts` (optional Sentry HTTP Store), and modular `ai/` (`openrouter.client.ts`, `document-parser.ts`, `prompts.ts`).
+- `backend/db/` — `db` (pg pool), `queries.ts` (logs + re-throws raw pg errors), `refresh-tokens.ts`, `verification-tokens.ts`, `schema.sql`.
+- `backend/migrations/` — ESM `node-pg-migrate` files through `1798000000000_m1-auth-lifecycle.js`.
 
 **Frontend** (`frontend/`):
-- `frontend/app/` — Next.js App Router pages (`page.tsx` = dashboard, `decks/`, `study/`, `login/`, `register/`, `settings/`, …). `frontend/app/layout.tsx` is the root layout.
-- `frontend/lib/api-client.ts` — axios instance with `withCredentials: true` and a **single-flight refresh interceptor**: on 401 it calls `POST /api/auth/refresh` once, retries the original request, and dispatches `flashlearn:session-expired` on failure. Never reads tokens in JS.
-- `frontend/services/` — thin service layer (`aiService`, `authService`, `cardService`, `deckService`, `sessionService`, `userService`) calling `apiClient`.
-- `frontend/hooks/` — React hooks (`useDecks`, `useCards`, `useUser`, `useCreateCard`, …) wrapping the services.
-- `frontend/components/` — UI (`ui/` is shadcn) + feature components (`DeckCard`, `StudyCard`, `AddCardDialog`, …).
-- `frontend/context/auth-context.tsx` — auth state (cookie-driven; no localStorage tokens).
-- `frontend/lib/shared/schemas.ts` — the synced Zod copy used for client-side validation.
-- `frontend/proxy.ts` — middleware that blocks routes when not signed in.
+- **Design System (`Warm Paper & Terracotta Ink`):** `Instrument Sans` (`--font-sans`), `Newsreader` (`--font-display`, Landing H1 only), `Geist Mono` (`--font-mono`, `tabular-nums`), warm paper (`--paper-bg`) for public/auth pages, neutral graphite for workspace, terracotta ink (`--primary`) single accent, `240px` (`w-60`) sidebar (`md:ml-60` on workspace pages), `.keycap` signature, uniform `16px` `strokeWidth={1.5}` Lucide icons.
+- **State & Data:** TanStack Query v5 hooks in `frontend/hooks/` (`useDecks`, `useCards`, `useUser`, `useStudyStats`, `usePaths`, etc.) wrapping services in `frontend/services/`.
+- `frontend/app/` — App Router routes: `/`, `/decks`, `/decks/new`, `/decks/[id]`, `/decks/[id]/coach`, `/study`, `/study/[id]`, `/study/today`, `/paths`, `/settings`, `/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`, `/terms`, `/privacy`.
+- `frontend/lib/api-client.ts` — axios instance with `withCredentials: true` and single-flight refresh interceptor.
+- `frontend/context/auth-context.tsx` — cookie-driven auth state + `refreshProfile()`.
+- `frontend/proxy.ts` — route gate checking session hint cookies; update `config.matcher` whenever adding new protected routes.
 
-**Auth flow** (read end-to-end before touching anything auth-related):
-1. `POST /api/auth/signup` or `signin` sets 3 httpOnly cookies: `fl_access` (JWT, 15 min, `path=/`), `fl_refresh` (opaque, `path=/api/auth`), `fl_session` (hint flag, `path=/`).
-2. Every API request uses `withCredentials: true`; JS never touches tokens.
-3. On 401, `api-client.ts` does exactly one single-flight refresh and replays the request.
-4. Refresh tokens rotate on use; reuse of a revoked token revokes the whole "family" (theft detection).
-5. `originGuard` rejects `POST/PUT/PATCH/DELETE` with an `Origin` outside `CORS_ORIGINS`. Cross-site (Vercel→Render) requires `COOKIE_SAMESITE=none`, `COOKIE_SECURE=true`, and `CORS_ORIGINS` matching the frontend origin; localhost dev uses lax.
+**Auth & SM-2:**
+- 3 httpOnly cookies: `fl_access` (15m, `path=/`), `fl_refresh` (30d opaque, `path=/api/auth`), `fl_session` (hint flag, `path=/`).
+- Refresh tokens rotate with family reuse detection; password reset & revoke-all invalidate all user refresh tokens; Google OAuth uses PKCE + `fl_oauth_state` cookie.
+- SM-2 supports 4 explicit ratings (`again`, `hard`, `good`, `easy`) + legacy `difficulty` mapping, logging every review to `review_logs` using DB `CURRENT_TIMESTAMP`.
 
-**Database / SM-2**:
-- Cards store `interval_days`, `ease_factor`, `repetitions`, `next_review`. New cards are due immediately (`next_review = now`).
-- All date math uses the database clock (`CURRENT_TIMESTAMP`) to avoid dev/server timezone drift.
-- Review uses exact SM-2 (`hard`=2, `medium`=4, `easy`=5 quality; `EF' = EF + (0.1 - (5-q)(0.08 + (5-q)*0.02))`, min 1.3; `q<3` relearns; `n=1`→1 day, `n=2`→6 days, else `round(prevInterval * oldEF)`).
+## 4. Roadmap & Commercialization
 
-**Supabase**: Postgres is reached via the pooler host (`aws-1-....pooler.supabase.com:5432`), never the direct host (IPv6-only, causes `ENOTFOUND`). Supabase Storage is only used for avatar uploads (`SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`).
+`docs/COMMERCIAL_ROADMAP.md` tracks the 5 commercial milestones (Milestone 1 completed; Milestones 2–5 cover Billing/AI Quotas, Onboarding/Import-Export/Analytics, Community `/explore` + Pro Moat, and PWA/i18n/Admin). `.cursor/plans/frontend_performance_optimization_f3486660.plan.md` is an older planning artifact; verify against actual code before referencing it.
 
-## 4. Cursor rules
+## 5. Environment files
 
-`.cursor/plans/frontend_performance_optimization_f3486660.plan.md` is a pending (not yet implemented) plan to add TanStack Query caching, optimistic study actions, and code splitting. Do not treat it as done work — check its `status` fields before assuming any of it exists.
-
-## 5. Demo / interview
-
-`DEMO_INSTRUCTIONS.md` and `README_DEMO.md` describe starting the demo. Use `.\scripts\start-demo.ps1` (recommended) or `start-demo.bat`; they install deps if missing and open two windows (backend :5000, frontend :3001). `scripts/test-demo.ps1` / `stop-demo.*.*` also exist. Health check: `GET http://localhost:5000/api/health`.
-
-## 6. Environment files
-
-- `backend/.env` (from `backend/.env.example`) — `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGINS`, `OPENROUTER_API_KEY`, `TEST_DATABASE_URL`, etc. Ignored by git; never commit real values.
+- `backend/.env` (from `backend/.env.example`) — `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGINS`, `APP_URL`, `API_PUBLIC_URL`, `OPENROUTER_API_KEY`, optional `RESEND_API_KEY`, `GOOGLE_CLIENT_ID`/`SECRET`, `SUPABASE_URL`/`SERVICE_ROLE_KEY`, `SENTRY_DSN`, `TEST_DATABASE_URL`.
 - `frontend/.env.local` — `NEXT_PUBLIC_API_URL=http://localhost:5000`.
-
-Skipped: I did not enumerate every component, hook, route, or test case — those are discoverable from the directory listings. I also did not verify the `.env` files' contents or whether dependencies are currently installed.

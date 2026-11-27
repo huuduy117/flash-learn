@@ -14,7 +14,7 @@ const parseBool = (value: string | undefined, fallback: boolean): boolean => {
 const parseOrigins = (value: string | undefined): string[] => {
   const raw = value?.trim()
     ? value
-    : "http://localhost:3001,http://127.0.0.1:3001";
+    : "http://localhost:3001,http://127.0.0.1:3001,http://localhost:3000,http://127.0.0.1:3000";
   return raw
     .split(",")
     .map((origin) => origin.trim())
@@ -64,6 +64,34 @@ export const config = {
   },
 
   corsOrigins: parseOrigins(process.env.CORS_ORIGINS),
+
+  appUrl: (
+    process.env.APP_URL?.trim() ||
+    parseOrigins(process.env.CORS_ORIGINS)[0] ||
+    "http://localhost:3001"
+  ).replace(/\/$/, ""),
+
+  apiPublicUrl: (
+    process.env.API_PUBLIC_URL?.trim() ||
+    `http://localhost:${Number(process.env.PORT ?? 5000)}`
+  ).replace(/\/$/, ""),
+
+  email: {
+    resendApiKey: process.env.RESEND_API_KEY?.trim() || "",
+    from:
+      process.env.EMAIL_FROM?.trim() ||
+      "FlashLearn <noreply@flashlearn.app>",
+  },
+
+  oauth: {
+    google: {
+      clientId: process.env.GOOGLE_CLIENT_ID?.trim() || "",
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET?.trim() || "",
+      callbackUrl: process.env.GOOGLE_CALLBACK_URL?.trim() || "",
+    },
+  },
+
+  sentryDsn: process.env.SENTRY_DSN?.trim() || "",
 
   rateLimitDisabled: isTest || parseBool(process.env.RATE_LIMIT_DISABLED, false),
 

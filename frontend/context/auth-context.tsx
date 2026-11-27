@@ -21,6 +21,7 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<void>;
   signup: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
   updateUser: (partial: Partial<User>) => void;
 }
 
@@ -114,6 +115,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
   }, [queryClient]);
 
+  const refreshProfile = useCallback(async () => {
+    try {
+      const profile = await authService.getProfile();
+      setUser(profile);
+    } catch {
+      // Ignore silent refresh error
+    }
+  }, []);
+
   const updateUser = useCallback((partial: Partial<User>) => {
     setUser((prev) => (prev ? { ...prev, ...partial } : prev));
   }, []);
@@ -127,9 +137,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       login,
       signup,
       logout,
+      refreshProfile,
       updateUser,
     }),
-    [user, loading, isInitializing, login, signup, logout, updateUser],
+    [user, loading, isInitializing, login, signup, logout, refreshProfile, updateUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -64,6 +64,36 @@ export type SigninInput = z.infer<typeof signinSchema>;
 export const updateProfileSchema = z.object({ name: nameSchema });
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 
+export const forgotPasswordSchema = z.object({
+  email: emailSchema,
+});
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+
+export const resetPasswordSchema = z.object({
+  token: z
+    .string()
+    .trim()
+    .min(20, "Invalid reset token")
+    .max(256, "Invalid reset token"),
+  password: passwordSchema,
+});
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+
+export const verifyEmailSchema = z.object({
+  token: z
+    .string()
+    .trim()
+    .min(20, "Invalid verification token")
+    .max(256, "Invalid verification token"),
+});
+export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(72).optional(),
+  newPassword: passwordSchema,
+});
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+
 export const createDeckSchema = z.object({
   name: z
     .string()

@@ -4,9 +4,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import { toast } from 'sonner'
-import { Loader2, Upload, Camera } from 'lucide-react'
+import { Loader2, Upload, Camera, CheckCircle2, ShieldAlert, LogOut } from 'lucide-react'
 
 import { AppSidebar } from '@/components/app-sidebar'
+import { EmailVerificationBanner } from '@/components/email-verification-banner'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -28,6 +29,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 import { useAuth } from '@/context/auth-context'
+import authService from '@/services/auth.service'
 import {
   useUserProfile,
   useUpdateProfile,
@@ -39,17 +41,25 @@ const PREFS_STORAGE_KEY = 'flashlearn:prefs'
 
 export default function SettingsPage() {
   const router = useRouter()
-  const { user, isAuthenticated, isInitializing, logout } = useAuth()
+  const { user, isAuthenticated, isInitializing, logout, refreshProfile } = useAuth()
   const { resolvedTheme, setTheme } = useTheme()
 
-  // ─── Profile form state ──────────────────────────────────────────────────────
+  // Profile form state
   const [name, setName] = useState('')
   const [nameError, setNameError] = useState('')
   const [mounted, setMounted] = useState(false)
 
-  // ─── Local preference state ──────────────────────────────────────────────────
+  // Local preference state
   const [notifications, setNotifications] = useState(true)
   const [dailyReminder, setDailyReminder] = useState(true)
+
+  // Security form state
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmNewPassword, setConfirmNewPassword] = useState('')
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false)
+  const [isRevokingSessions, setIsRevokingSessions] = useState(false)
+  const [isResendingVerify, setIsResendingVerify] = useState(false)
 
   useEffect(() => {
     setMounted(true)
@@ -84,20 +94,14 @@ export default function SettingsPage() {
     }
   }
 
-  // ─── Auth guard ──────────────────────────────────────────────────────────────
   useEffect(() => {
     if (!isInitializing && !isAuthenticated) {
       router.push('/login')
     }
   }, [isAuthenticated, isInitializing, router])
 
-  // ─── Fetch live profile from API ─────────────────────────────────────────────
-  const {
-    data: profile,
-    isLoading: profileLoading,
-  } = useUserProfile()
+  const { data: profile, isLoading: profileLoading } = useUserProfile()
 
-  // Seed local name state when profile loads (or when auth user loads as fallback)
   useEffect(() => {
     if (profile) {
       setName(profile.name || '')
@@ -106,18 +110,17 @@ export default function SettingsPage() {
     }
   }, [profile, user])
 
-  // ─── Mutations ───────────────────────────────────────────────────────────────
   const updateProfileMutation = useUpdateProfile()
   const uploadAvatarMutation = useUploadAvatar()
   const deleteAccountMutation = useDeleteAccount()
 
-  // ─── Avatar file input ref ────────────────────────────────────────────────────
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  // ─── Derived values ──────────────────────────────────────────────────────────
   const displayName = profile?.name || user?.name || ''
   const displayEmail = profile?.email || user?.email || ''
   const avatarUrl = profile?.avatar || user?.avatar || undefined
+  const emailVerified = profile?.emailVerified ?? user?.emailVerified ?? false
+  const hasPassword = profile?.hasPassword ?? user?.hasPassword ?? true
 
   const initials = useMemo(
     () =>
@@ -130,7 +133,6 @@ export default function SettingsPage() {
     [displayName]
   )
 
-  // ─── Handlers ────────────────────────────────────────────────────────────────
   const handleSave = async () => {
     const trimmed = name.trim()
     if (!trimmed) {
@@ -142,7 +144,7 @@ export default function SettingsPage() {
     updateProfileMutation.mutate(
       { name: trimmed },
       {
-        onSuccess: () => toast.success('Profile updated!'),
+        onSuccess: () => toast.success('Profile updated'),
         onError: (err) => toast.error(err.message || 'Failed to update profile'),
       }
     )
@@ -152,25 +154,87 @@ export default function SettingsPage() {
     const file = e.target.files?.[0]
     if (!file) return
 
-    // Client-side size guard (5 MB)
     if (file.size > 5 * 1024 * 1024) {
       toast.error('Image must be smaller than 5 MB')
       return
     }
 
     uploadAvatarMutation.mutate(file, {
-      onSuccess: () => toast.success('Avatar updated!'),
+      onSuccess: () => toast.success('Avatar updated'),
       onError: (err) => toast.error(err.message || 'Failed to upload avatar'),
     })
 
-    // Reset so selecting the same file again triggers onChange
     e.target.value = ''
+  }
+
+  const handleResendVerification = async () => {
+    setIsResendingVerify(true)
+    try {
+      const result = await authService.resendVerification()
+      if (result.alreadyVerified) {
+        await refreshProfile()
+        toast.success('Email is already verified')
+      } else {
+        toast.success('Verification email sent. Check your inbox.')
+      }
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || 'Failed to send verification email')
+    } finally {
+      setIsResendingVerify(false)
+    }
+  }
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (newPassword.length < 8) {
+      toast.error('New password must be at least 8 characters')
+      return
+    }
+    if (newPassword !== confirmNewPassword) {
+      toast.error('New passwords do not match')
+      return
+    }
+    if (hasPassword && !currentPassword) {
+      toast.error('Enter your current password')
+      return
+    }
+
+    setIsUpdatingPassword(true)
+    try {
+      const res = await authService.changePassword(
+        newPassword,
+        hasPassword ? currentPassword : undefined
+      )
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmNewPassword('')
+      await refreshProfile()
+      toast.success(res.message || 'Password updated')
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || 'Failed to update password')
+    } finally {
+      setIsUpdatingPassword(false)
+    }
+  }
+
+  const handleRevokeAllSessions = async () => {
+    setIsRevokingSessions(true)
+    try {
+      await authService.revokeAllSessions()
+      await logout()
+      toast.success('Signed out from all devices')
+      router.replace('/login')
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || 'Failed to sign out devices')
+    } finally {
+      setIsRevokingSessions(false)
+    }
   }
 
   const handleDeleteAccount = async () => {
     try {
       await deleteAccountMutation.mutateAsync()
-      logout()
+      await logout()
       toast.success('Account deleted')
       router.replace('/login')
     } catch (err: any) {
@@ -182,11 +246,10 @@ export default function SettingsPage() {
   const isUploading = uploadAvatarMutation.isPending
   const isDeleting = deleteAccountMutation.isPending
 
-  // ─── Profile card skeleton ────────────────────────────────────────────────────
   const ProfileSkeleton = () => (
-    <div className="flex items-center gap-4 mb-6">
+    <div className="mb-6 flex items-center gap-4">
       <Skeleton className="h-16 w-16 rounded-full" />
-      <Skeleton className="h-9 w-32 rounded-xl" />
+      <Skeleton className="h-9 w-32 rounded-lg" />
     </div>
   )
 
@@ -194,55 +257,54 @@ export default function SettingsPage() {
     <div className="min-h-screen bg-background">
       <AppSidebar />
 
-      <main className="md:ml-60 p-4 md:p-6 lg:p-8">
-        <div className="max-w-2xl mx-auto">
-          {/* Header */}
-          <div className="mb-8">
-            <h1 className="text-2xl font-bold text-foreground">Settings</h1>
-            <p className="text-muted-foreground">
-              Manage your account and preferences
+      <main className="md:ml-60 p-6 md:p-8">
+        <div className="mx-auto max-w-2xl">
+          <EmailVerificationBanner />
+
+          <div className="mb-8 border-b border-border pb-6">
+            <h1 className="text-[28px] font-medium leading-[1.15] text-foreground">
+              Settings
+            </h1>
+            <p className="mt-1.5 text-sm text-muted-foreground">
+              Manage your account, security, and study preferences
             </p>
           </div>
 
           <div className="space-y-6">
-            {/* ─── Profile Section ─────────────────────────────────────────── */}
-            <Card>
+            {/* Profile Section */}
+            <Card className="border-border shadow-none">
               <CardHeader>
-                <CardTitle>Profile</CardTitle>
+                <CardTitle className="text-lg font-medium">Profile</CardTitle>
                 <CardDescription>Update your personal information</CardDescription>
               </CardHeader>
               <CardContent>
-                {/* Avatar row */}
                 {profileLoading ? (
                   <ProfileSkeleton />
                 ) : (
-                  <div className="flex items-center gap-4 mb-6">
-                    {/* Avatar with upload overlay */}
-                    <div className="relative group">
+                  <div className="mb-6 flex items-center gap-4">
+                    <div className="group relative">
                       <Avatar className="h-16 w-16">
                         <AvatarImage src={avatarUrl} alt={displayName} />
-                        <AvatarFallback className="bg-primary text-primary-foreground text-lg">
+                        <AvatarFallback className="bg-primary text-lg text-primary-foreground">
                           {isUploading ? (
-                            <Loader2 className="h-5 w-5 animate-spin" />
+                            <Loader2 className="h-5 w-5 animate-spin" strokeWidth={1.5} />
                           ) : (
                             initials
                           )}
                         </AvatarFallback>
                       </Avatar>
-                      {/* Camera overlay on hover */}
                       {!isUploading && (
                         <button
                           type="button"
                           onClick={() => fileInputRef.current?.click()}
-                          className="absolute inset-0 flex items-center justify-center rounded-full bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                          className="absolute inset-0 flex cursor-pointer items-center justify-center rounded-full bg-black/50 opacity-0 transition-opacity group-hover:opacity-100"
                           aria-label="Change avatar"
                         >
-                          <Camera className="h-5 w-5 text-white" />
+                          <Camera className="h-5 w-5 text-white" strokeWidth={1.5} />
                         </button>
                       )}
                     </div>
 
-                    {/* Hidden file input */}
                     <input
                       ref={fileInputRef}
                       type="file"
@@ -254,19 +316,19 @@ export default function SettingsPage() {
 
                     <Button
                       variant="outline"
-                      className="rounded-xl"
+                      className="h-9 rounded-lg text-sm"
                       onClick={() => fileInputRef.current?.click()}
                       disabled={isUploading}
                       id="change-avatar-btn"
                     >
                       {isUploading ? (
                         <>
-                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" strokeWidth={1.5} />
                           Uploading…
                         </>
                       ) : (
                         <>
-                          <Upload className="h-4 w-4 mr-2" />
+                          <Upload className="mr-2 h-4 w-4" strokeWidth={1.5} />
                           Change avatar
                         </>
                       )}
@@ -274,7 +336,6 @@ export default function SettingsPage() {
                   </div>
                 )}
 
-                {/* Form fields */}
                 <FieldGroup>
                   <Field>
                     <FieldLabel htmlFor="name">Name</FieldLabel>
@@ -295,7 +356,7 @@ export default function SettingsPage() {
                           aria-describedby={nameError ? 'name-error' : undefined}
                         />
                         {nameError && (
-                          <p id="name-error" className="text-sm text-destructive mt-1">
+                          <p id="name-error" className="mt-1 text-sm text-destructive">
                             {nameError}
                           </p>
                         )}
@@ -304,7 +365,25 @@ export default function SettingsPage() {
                   </Field>
 
                   <Field>
-                    <FieldLabel htmlFor="email">Email</FieldLabel>
+                    <div className="flex items-center justify-between">
+                      <FieldLabel htmlFor="email">Email</FieldLabel>
+                      {emailVerified ? (
+                        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                          <CheckCircle2 className="h-3.5 w-3.5 text-primary" strokeWidth={1.5} />
+                          Verified
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={handleResendVerification}
+                          disabled={isResendingVerify}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline disabled:opacity-50"
+                        >
+                          <ShieldAlert className="h-3.5 w-3.5" strokeWidth={1.5} />
+                          {isResendingVerify ? 'Sending…' : 'Unverified — resend email'}
+                        </button>
+                      )}
+                    </div>
                     {profileLoading ? (
                       <Skeleton className="h-10 w-full rounded-lg" />
                     ) : (
@@ -314,25 +393,25 @@ export default function SettingsPage() {
                         value={displayEmail}
                         readOnly
                         disabled
-                        className="opacity-60 cursor-not-allowed"
+                        className="cursor-not-allowed opacity-60"
                         aria-describedby="email-hint"
                       />
                     )}
-                    <p id="email-hint" className="text-xs text-muted-foreground mt-1">
+                    <p id="email-hint" className="mt-1 text-xs text-muted-foreground">
                       Email cannot be changed.
                     </p>
                   </Field>
                 </FieldGroup>
 
                 <Button
-                  className="mt-4 rounded-xl"
+                  className="mt-4 h-9 rounded-lg text-sm font-medium"
                   onClick={handleSave}
                   disabled={isSaving || profileLoading}
                   id="save-profile-btn"
                 >
                   {isSaving ? (
                     <>
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" strokeWidth={1.5} />
                       Saving…
                     </>
                   ) : (
@@ -342,20 +421,132 @@ export default function SettingsPage() {
               </CardContent>
             </Card>
 
-            {/* ─── Notifications Section ───────────────────────────────────── */}
-            <Card>
+            {/* Security Section */}
+            <Card className="border-border shadow-none">
               <CardHeader>
-                <CardTitle>Notifications</CardTitle>
-                <CardDescription>Configure how you receive notifications</CardDescription>
+                <CardTitle className="text-lg font-medium">Security</CardTitle>
+                <CardDescription>
+                  {hasPassword
+                    ? 'Update your password and manage active sessions'
+                    : 'Set a local password so you can also sign in with email'}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <form onSubmit={handleChangePassword} className="space-y-4">
+                  {hasPassword && (
+                    <Field>
+                      <FieldLabel htmlFor="current-password">Current password</FieldLabel>
+                      <Input
+                        id="current-password"
+                        type="password"
+                        value={currentPassword}
+                        onChange={(e) => setCurrentPassword(e.target.value)}
+                        autoComplete="current-password"
+                        placeholder="Enter current password"
+                      />
+                    </Field>
+                  )}
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field>
+                      <FieldLabel htmlFor="new-password">New password</FieldLabel>
+                      <Input
+                        id="new-password"
+                        type="password"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        autoComplete="new-password"
+                        placeholder="At least 8 characters"
+                      />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="confirm-new-password">Confirm new password</FieldLabel>
+                      <Input
+                        id="confirm-new-password"
+                        type="password"
+                        value={confirmNewPassword}
+                        onChange={(e) => setConfirmNewPassword(e.target.value)}
+                        autoComplete="new-password"
+                        placeholder="Repeat new password"
+                      />
+                    </Field>
+                  </div>
+
+                  <Button
+                    type="submit"
+                    variant="outline"
+                    className="h-9 rounded-lg text-sm"
+                    disabled={
+                      isUpdatingPassword ||
+                      newPassword.length < 8 ||
+                      newPassword !== confirmNewPassword ||
+                      (hasPassword && !currentPassword)
+                    }
+                  >
+                    {isUpdatingPassword
+                      ? 'Updating…'
+                      : hasPassword
+                        ? 'Update password'
+                        : 'Set password'}
+                  </Button>
+                </form>
+
+                <Separator />
+
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-foreground">
+                      Active sessions
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Revoke refresh tokens on every browser and device signed in to this account.
+                    </p>
+                  </div>
+
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button
+                        variant="outline"
+                        className="h-9 shrink-0 rounded-lg text-sm"
+                        disabled={isRevokingSessions}
+                      >
+                        <LogOut className="mr-2 h-4 w-4" strokeWidth={1.5} />
+                        {isRevokingSessions ? 'Signing out…' : 'Sign out all devices'}
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Sign out of all devices?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          This immediately revokes all active sessions including this browser. You will need to sign in again.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleRevokeAllSessions}>
+                          Sign out everywhere
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Notifications Section */}
+            <Card className="border-border shadow-none">
+              <CardHeader>
+                <CardTitle className="text-lg font-medium">Notifications</CardTitle>
+                <CardDescription>Configure how you receive reminders</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
                     <Label htmlFor="notifications" className="font-medium">
-                      Push notifications
+                      Study notifications
                     </Label>
                     <p className="text-sm text-muted-foreground">
-                      Receive notifications about your progress
+                      Receive updates about your review queue
                     </p>
                   </div>
                   <Switch
@@ -373,7 +564,7 @@ export default function SettingsPage() {
                       Daily study reminder
                     </Label>
                     <p className="text-sm text-muted-foreground">
-                      Get reminded to study every day
+                      Keep a daily reminder enabled for due cards
                     </p>
                   </div>
                   <Switch
@@ -385,11 +576,11 @@ export default function SettingsPage() {
               </CardContent>
             </Card>
 
-            {/* ─── Appearance Section ──────────────────────────────────────── */}
-            <Card>
+            {/* Appearance Section */}
+            <Card className="border-border shadow-none">
               <CardHeader>
-                <CardTitle>Appearance</CardTitle>
-                <CardDescription>Customize how the app looks</CardDescription>
+                <CardTitle className="text-lg font-medium">Appearance</CardTitle>
+                <CardDescription>Customize how the workspace looks</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="flex items-center justify-between">
@@ -398,7 +589,7 @@ export default function SettingsPage() {
                       Dark mode
                     </Label>
                     <p className="text-sm text-muted-foreground">
-                      Use dark theme for the interface
+                      Use dark theme for the study workspace
                     </p>
                   </div>
                   <Switch
@@ -411,10 +602,10 @@ export default function SettingsPage() {
               </CardContent>
             </Card>
 
-            {/* ─── Danger Zone ─────────────────────────────────────────────── */}
-            <Card className="border-destructive/50">
+            {/* Danger Zone */}
+            <Card className="border-destructive/40 shadow-none">
               <CardHeader>
-                <CardTitle className="text-destructive">Danger Zone</CardTitle>
+                <CardTitle className="text-lg font-medium text-destructive">Danger Zone</CardTitle>
                 <CardDescription>Irreversible actions for your account</CardDescription>
               </CardHeader>
               <CardContent>
@@ -422,7 +613,7 @@ export default function SettingsPage() {
                   <AlertDialogTrigger asChild>
                     <Button
                       variant="destructive"
-                      className="rounded-xl"
+                      className="h-9 rounded-lg text-sm"
                       id="delete-account-btn"
                       disabled={isDeleting}
                     >

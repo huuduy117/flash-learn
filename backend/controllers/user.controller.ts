@@ -38,6 +38,12 @@ const mapUser = (user: any) => ({
   email: user.email,
   avatar: user.avatar ?? null,
   streak: user.streak ?? 0,
+  emailVerified: Boolean(user.email_verified_at),
+  role: user.role ?? "user",
+  hasPassword:
+    typeof user.has_password === "boolean"
+      ? user.has_password
+      : Boolean(user.password_hash),
 });
 
 // GET /api/users/me

@@ -7,10 +7,11 @@ import { config } from "../config";
 import { logger } from "../logger";
 import { testConnection, closeDb } from "../db/index";
 import { deleteStaleRefreshTokens } from "../db/refresh-tokens";
+import { deleteStaleVerificationTokens } from "../db/verification-tokens";
 
 const app = createApp();
 
-// Housekeeping: expired refresh tokens are useless but keep growing.
+// Housekeeping: expired refresh & verification tokens are useless but keep growing.
 // Runs once a day; `.unref()` so it never keeps the process alive.
 const refreshTokenCleanup = setInterval(
   () => {
@@ -22,6 +23,16 @@ const refreshTokenCleanup = setInterval(
       })
       .catch((error) => {
         logger.warn({ err: error }, "stale_refresh_token_cleanup_failed");
+      });
+
+    deleteStaleVerificationTokens()
+      .then((deleted) => {
+        if (deleted > 0) {
+          logger.info({ deleted }, "stale_verification_tokens_deleted");
+        }
+      })
+      .catch((error) => {
+        logger.warn({ err: error }, "stale_verification_token_cleanup_failed");
       });
   },
   24 * 60 * 60 * 1000,

@@ -10,6 +10,7 @@ import { DeckCard } from "@/components/deck-card";
 import { UserProfileCard } from "@/components/user-profile-card";
 import { StreakCalendar } from "@/components/streak-calendar";
 import { LandingPage } from "@/components/landing-page";
+import { EmailVerificationBanner } from "@/components/email-verification-banner";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/auth-context";
 import { useDecks, useDeleteDeck } from "@/hooks/use-decks";
@@ -133,6 +134,7 @@ function DashboardContent() {
           <div className="mt-6 flex flex-col gap-8 lg:flex-row lg:items-start">
             {/* Main column */}
             <div className="min-w-0 flex-1 space-y-8">
+              <EmailVerificationBanner />
               {/* Contextual Header */}
               <div className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
                 <div>

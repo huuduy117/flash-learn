@@ -5,7 +5,6 @@ import type { SignupInput, SigninInput } from "@/lib/shared/schemas";
  * Auth is cookie-based:
  *  - the API sets httpOnly `fl_access` (15 min) and `fl_refresh` (30 days)
  *  - the browser never sees a token, so there is nothing to steal via XSS
- *  - localStorage is only used for nothing auth-related anymore
  */
 export interface AuthUser {
   id: number;
@@ -13,6 +12,9 @@ export interface AuthUser {
   email: string;
   avatar?: string | null;
   streak?: number;
+  emailVerified?: boolean;
+  hasPassword?: boolean;
+  role?: string;
 }
 
 export interface AuthResponse {
@@ -20,10 +22,36 @@ export interface AuthResponse {
   user: AuthUser;
 }
 
+export interface AuthProviders {
+  google: boolean;
+}
+
 export type SignupRequest = SignupInput;
 export type SigninRequest = SigninInput;
 
 export const authService = {
+  async getProviders(): Promise<AuthProviders> {
+    try {
+      const response = await apiClient.get<AuthProviders>(
+        "/api/auth/providers",
+      );
+      return response.data;
+    } catch {
+      return { google: false };
+    }
+  },
+
+  getGoogleOAuthUrl(nextPath = "/"): string {
+    const base = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
+    const safeNext =
+      nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : "/";
+    const query =
+      safeNext && safeNext !== "/"
+        ? `?next=${encodeURIComponent(safeNext)}`
+        : "";
+    return `${base}/api/auth/oauth/google${query}`;
+  },
+
   async signup(data: SignupRequest): Promise<AuthResponse> {
     const response = await apiClient.post<AuthResponse>(
       "/api/auth/signup",
@@ -52,6 +80,65 @@ export const authService = {
       "/api/auth/refresh",
     );
     return response.data.user;
+  },
+
+  async forgotPassword(email: string): Promise<{ message: string }> {
+    const response = await apiClient.post<{ message: string }>(
+      "/api/auth/forgot-password",
+      { email },
+    );
+    return response.data;
+  },
+
+  async resetPassword(
+    token: string,
+    password: string,
+  ): Promise<{ message: string }> {
+    const response = await apiClient.post<{ message: string }>(
+      "/api/auth/reset-password",
+      { token, password },
+    );
+    return response.data;
+  },
+
+  async verifyEmail(token: string): Promise<{ message: string }> {
+    const response = await apiClient.post<{ message: string }>(
+      "/api/auth/verify-email",
+      { token },
+    );
+    return response.data;
+  },
+
+  async resendVerification(): Promise<{
+    message: string;
+    alreadyVerified?: boolean;
+  }> {
+    const response = await apiClient.post<{
+      message: string;
+      alreadyVerified?: boolean;
+    }>("/api/auth/resend-verification");
+    return response.data;
+  },
+
+  async changePassword(
+    newPassword: string,
+    currentPassword?: string,
+  ): Promise<{ message: string }> {
+    const response = await apiClient.post<{ message: string }>(
+      "/api/auth/change-password",
+      {
+        newPassword,
+        ...(currentPassword ? { currentPassword } : {}),
+      },
+    );
+    return response.data;
+  },
+
+  async revokeAllSessions(): Promise<{ message: string }> {
+    const response = await apiClient.post<{ message: string }>(
+      "/api/auth/revoke-all-sessions",
+    );
+    return response.data;
   },
 
   /** Revokes the refresh token server-side and clears both cookies. */

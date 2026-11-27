@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Flame, Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,8 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
+import { BrandMark } from "@/components/brand-mark";
+import { GoogleOAuthButton } from "@/components/oauth-google-button";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -45,13 +47,13 @@ export default function RegisterPage() {
     try {
       await signup(name, email, password);
       toast({
-        title: "Success",
-        description: "Account created successfully",
+        title: "Account created",
+        description: "Check your inbox for an email verification link.",
       });
       router.replace("/");
     } catch (error: any) {
       toast({
-        title: "Error",
+        title: "Could not create account",
         description:
           error.response?.data?.message || "Failed to create account",
         variant: "destructive",
@@ -64,26 +66,25 @@ export default function RegisterPage() {
   const isPasswordValid = password.length >= 8;
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
+    <div className="min-h-screen flex items-center justify-center bg-[var(--paper-bg)] p-4">
       <div className="w-full max-w-md">
-        {/* Logo */}
-        <div className="flex justify-center mb-8">
-          <Link href="/" className="flex items-center gap-2">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary">
-              <Flame className="h-7 w-7 text-primary-foreground" />
-            </div>
-            <span className="text-2xl font-bold text-foreground">
-              FlashLearn
-            </span>
+        <div className="mb-8 flex justify-center">
+          <Link href="/" className="inline-flex items-center gap-2.5 text-foreground">
+            <BrandMark className="h-7 w-7" />
+            <span className="text-lg font-medium tracking-tight">FlashLearn</span>
           </Link>
         </div>
 
-        <Card>
+        <Card className="border-border bg-card shadow-none">
           <CardHeader className="text-center">
-            <CardTitle className="text-2xl">Create an account</CardTitle>
-            <CardDescription>Start your learning journey today</CardDescription>
+            <CardTitle className="text-2xl font-medium">Create an account</CardTitle>
+            <CardDescription>
+              Build language and knowledge decks with spaced repetition
+            </CardDescription>
           </CardHeader>
           <CardContent>
+            <GoogleOAuthButton disabled={isLoading} />
+
             <form onSubmit={handleSubmit}>
               <FieldGroup>
                 <Field>
@@ -91,7 +92,7 @@ export default function RegisterPage() {
                   <Input
                     id="name"
                     type="text"
-                    placeholder="John Doe"
+                    placeholder="Alex Rivera"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     autoComplete="name"
@@ -116,7 +117,7 @@ export default function RegisterPage() {
                     <Input
                       id="password"
                       type={showPassword ? "text" : "password"}
-                      placeholder="Create a password"
+                      placeholder="At least 8 characters"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       autoComplete="new-password"
@@ -130,9 +131,9 @@ export default function RegisterPage() {
                       onClick={() => setShowPassword(!showPassword)}
                     >
                       {showPassword ? (
-                        <EyeOff className="h-4 w-4 text-muted-foreground" />
+                        <EyeOff className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
                       ) : (
-                        <Eye className="h-4 w-4 text-muted-foreground" />
+                        <Eye className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
                       )}
                       <span className="sr-only">
                         {showPassword ? "Hide password" : "Show password"}
@@ -140,7 +141,7 @@ export default function RegisterPage() {
                     </Button>
                   </div>
                   {password && !isPasswordValid && (
-                    <p className="text-xs text-destructive mt-1">
+                    <p className="mt-1 text-xs text-destructive">
                       Password must be at least 8 characters
                     </p>
                   )}
@@ -179,7 +180,7 @@ export default function RegisterPage() {
 
               <Button
                 type="submit"
-                className="w-full mt-6 rounded-xl"
+                className="mt-6 h-10 w-full rounded-lg"
                 disabled={
                   !name.trim() ||
                   !email.trim() ||
@@ -188,7 +189,7 @@ export default function RegisterPage() {
                   isLoading
                 }
               >
-                {isLoading ? "Creating account..." : "Create account"}
+                {isLoading ? "Creating account…" : "Create account"}
               </Button>
             </form>
 
@@ -198,7 +199,7 @@ export default function RegisterPage() {
               </span>
               <Link
                 href="/login"
-                className="text-primary hover:underline font-medium"
+                className="font-medium text-primary hover:underline"
               >
                 Sign in
               </Link>

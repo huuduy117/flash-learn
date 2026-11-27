@@ -7,10 +7,14 @@ CREATE TABLE IF NOT EXISTS users (
   id SERIAL PRIMARY KEY,
   name VARCHAR(255) NOT NULL,
   email VARCHAR(255) NOT NULL UNIQUE,
-  password_hash VARCHAR(255) NOT NULL,
+  password_hash VARCHAR(255) NULL,
   avatar VARCHAR(255) NULL,
   streak INT NOT NULL DEFAULT 0,
   last_study_date DATE NULL,
+  email_verified_at TIMESTAMP NULL,
+  role TEXT NOT NULL CHECK(role IN ('user', 'admin')) DEFAULT 'user',
+  onboarding_completed_at TIMESTAMP NULL,
+  locale VARCHAR(8) NOT NULL DEFAULT 'en',
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -165,3 +169,30 @@ CREATE TABLE IF NOT EXISTS ai_usage_logs (
 );
 
 CREATE INDEX IF NOT EXISTS idx_ai_usage_logs_user_created ON ai_usage_logs(user_id, created_at);
+
+-- Email Verification & Password Reset Tokens (Milestone 1)
+CREATE TABLE IF NOT EXISTS verification_tokens (
+  id SERIAL PRIMARY KEY,
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  type TEXT NOT NULL CHECK(type IN ('verify_email', 'reset_password')),
+  expires_at TIMESTAMP NOT NULL,
+  used_at TIMESTAMP NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_verification_tokens_user_type ON verification_tokens(user_id, type);
+CREATE INDEX IF NOT EXISTS idx_verification_tokens_expires ON verification_tokens(expires_at);
+
+-- OAuth Accounts (Milestone 1)
+CREATE TABLE IF NOT EXISTS oauth_accounts (
+  id SERIAL PRIMARY KEY,
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE,
+  provider TEXT NOT NULL CHECK(provider IN ('google')),
+  provider_account_id TEXT NOT NULL,
+  provider_email VARCHAR(255) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_oauth_provider_account ON oauth_accounts(provider, provider_account_id);
+CREATE INDEX IF NOT EXISTS idx_oauth_accounts_user_id ON oauth_accounts(user_id);

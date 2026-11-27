@@ -44,7 +44,10 @@ export const getUserByEmail = async (email: string) => {
       throw new Error("Invalid email format");
     }
     const { rows } = await db.query(
-      "SELECT id, name, email, password_hash, created_at FROM users WHERE email = $1",
+      `SELECT id, name, email, password_hash, avatar, streak,
+              email_verified_at, role, locale, created_at
+         FROM users
+        WHERE email = $1`,
       [email],
     );
     return rows[0] ?? null;
@@ -56,7 +59,12 @@ export const getUserByEmail = async (email: string) => {
 export const getUserById = async (id: number) => {
   try {
     const { rows } = await db.query(
-      "SELECT id, name, email, avatar, streak, last_study_date, created_at FROM users WHERE id = $1",
+      `SELECT id, name, email, avatar, streak, last_study_date,
+              email_verified_at, role, locale,
+              (password_hash IS NOT NULL) AS has_password,
+              created_at
+         FROM users
+        WHERE id = $1`,
       [id],
     );
     return rows[0] ?? null;
@@ -65,10 +73,29 @@ export const getUserById = async (id: number) => {
   }
 };
 
+export const getUserAuthById = async (id: number) => {
+  try {
+    const { rows } = await db.query(
+      `SELECT id, name, email, password_hash, avatar, streak,
+              email_verified_at, role, locale
+         FROM users
+        WHERE id = $1`,
+      [id],
+    );
+    return rows[0] ?? null;
+  } catch (error) {
+    return logAndRethrow("getUserAuthById", error);
+  }
+};
+
 export const updateUserProfile = async (id: number, name: string) => {
   try {
     const { rows } = await db.query(
-      "UPDATE users SET name = $1 WHERE id = $2 RETURNING id, name, email, avatar, streak",
+      `UPDATE users
+          SET name = $1
+        WHERE id = $2
+        RETURNING id, name, email, avatar, streak, email_verified_at, role, locale,
+                  (password_hash IS NOT NULL) AS has_password`,
       [name, id],
     );
     return rows[0] ?? null;
@@ -80,12 +107,108 @@ export const updateUserProfile = async (id: number, name: string) => {
 export const updateUserAvatar = async (id: number, avatarUrl: string) => {
   try {
     const { rows } = await db.query(
-      "UPDATE users SET avatar = $1 WHERE id = $2 RETURNING id, name, email, avatar, streak",
+      `UPDATE users
+          SET avatar = $1
+        WHERE id = $2
+        RETURNING id, name, email, avatar, streak, email_verified_at, role, locale,
+                  (password_hash IS NOT NULL) AS has_password`,
       [avatarUrl, id],
     );
     return rows[0] ?? null;
   } catch (error) {
     return logAndRethrow("updateUserAvatar", error);
+  }
+};
+
+export const markUserEmailVerified = async (userId: number) => {
+  try {
+    const { rows } = await db.query(
+      `UPDATE users
+          SET email_verified_at = COALESCE(email_verified_at, CURRENT_TIMESTAMP)
+        WHERE id = $1
+        RETURNING id, email_verified_at`,
+      [userId],
+    );
+    return rows[0] ?? null;
+  } catch (error) {
+    return logAndRethrow("markUserEmailVerified", error);
+  }
+};
+
+export const updateUserPassword = async (
+  userId: number,
+  hashedPassword: string,
+) => {
+  try {
+    const { rows } = await db.query(
+      `UPDATE users
+          SET password_hash = $1
+        WHERE id = $2
+        RETURNING id`,
+      [hashedPassword, userId],
+    );
+    return rows[0] ?? null;
+  } catch (error) {
+    return logAndRethrow("updateUserPassword", error);
+  }
+};
+
+export const createOAuthUser = async ({
+  name,
+  email,
+  avatar,
+  emailVerified,
+}: {
+  name: string;
+  email: string;
+  avatar?: string | null;
+  emailVerified: boolean;
+}) => {
+  try {
+    const { rows } = await db.query(
+      `INSERT INTO users (name, email, password_hash, avatar, email_verified_at)
+       VALUES ($1, $2, NULL, $3, $4)
+       RETURNING id, name, email, avatar, streak, email_verified_at, role, locale`,
+      [name, email, avatar ?? null, emailVerified ? new Date() : null],
+    );
+    return rows[0];
+  } catch (error) {
+    return logAndRethrow("createOAuthUser", error);
+  }
+};
+
+export const findOAuthAccount = async (
+  provider: string,
+  providerAccountId: string,
+) => {
+  try {
+    const { rows } = await db.query(
+      `SELECT user_id, provider, provider_account_id
+         FROM oauth_accounts
+        WHERE provider = $1 AND provider_account_id = $2`,
+      [provider, providerAccountId],
+    );
+    return rows[0] ?? null;
+  } catch (error) {
+    return logAndRethrow("findOAuthAccount", error);
+  }
+};
+
+export const linkOAuthAccount = async (
+  userId: number,
+  provider: string,
+  providerAccountId: string,
+  providerEmail?: string | null,
+) => {
+  try {
+    await db.query(
+      `INSERT INTO oauth_accounts (user_id, provider, provider_account_id, provider_email)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (provider, provider_account_id) DO NOTHING`,
+      [userId, provider, providerAccountId, providerEmail ?? null],
+    );
+  } catch (error) {
+    return logAndRethrow("linkOAuthAccount", error);
   }
 };
 

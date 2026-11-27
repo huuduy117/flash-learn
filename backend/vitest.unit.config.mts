@@ -8,6 +8,7 @@ export default defineConfig({
       "tests/srs.service.test.ts",
       "tests/content.service.test.ts",
       "tests/ai-helpers.test.ts",
+      "tests/m1-auth-lifecycle.test.ts",
     ],
     setupFiles: ["./tests/setup/env.ts"],
   },

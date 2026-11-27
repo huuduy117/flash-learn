@@ -50,7 +50,7 @@ export function DemoAccountCard({ onFill }: DemoAccountCardProps) {
             <Button
               variant="default"
               size="icon"
-              className="fixed bottom-6 right-6 h-12 w-12 rounded-full shadow-lg z-50 transition-all duration-200 hover:shadow-xl"
+              className="fixed bottom-6 right-6 z-50 h-11 w-11 rounded-full shadow-lg transition-shadow duration-150 hover:shadow-xl"
               onClick={() => setIsMinimized(false)}
             >
               <UserSquare2 className="h-6 w-6" />
@@ -66,7 +66,7 @@ export function DemoAccountCard({ onFill }: DemoAccountCardProps) {
   }
 
   return (
-    <Card className="fixed bottom-6 right-6 w-80 shadow-2xl z-50 transition-all duration-300 ease-in-out origin-bottom-right">
+    <Card className="fixed bottom-6 right-6 z-50 w-80 shadow-2xl">
       <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between border-b">
         <CardTitle className="text-sm font-semibold flex items-center gap-2">
           <UserSquare2 className="h-4 w-4 text-primary" />
@@ -101,7 +101,7 @@ export function DemoAccountCard({ onFill }: DemoAccountCardProps) {
             className="group flex flex-col gap-2 p-3 rounded-lg border bg-card hover:border-primary/50 transition-colors"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <span className="text-xs font-medium text-muted-foreground">
                 {acc.label}
               </span>
               <Button
